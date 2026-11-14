@@ -2167,6 +2167,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
 
     func handleDidEnterBackground() {
+        // The relay stops suppressing banners once the app leaves the screen.
+        ayuGramPushSetForeground(false)
         let _ = (self.sharedContextPromise.get()
         |> take(1)
         |> deliverOnMainQueue).start(next: { sharedApplicationContext in
@@ -2256,6 +2258,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
 
     func handleDidBecomeActive() {
+        // While the app is on screen the relay skips the banner: the message is already visible.
+        ayuGramPushSetForeground(true)
         self.isInForegroundValue = true
         self.isInForegroundPromise.set(true)
         self.isActiveValue = true

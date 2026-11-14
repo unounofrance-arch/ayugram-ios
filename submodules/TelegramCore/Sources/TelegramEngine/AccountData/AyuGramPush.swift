@@ -243,3 +243,28 @@ public func ayuGramDisablePush(account: Account) -> Signal<Void, NoError> {
         return .complete()
     }
 }
+
+private var ayuGramPushActiveTimer: Timer?
+
+/// Tells the relay that the app is on screen, so it skips the banner while the chat is open.
+/// The relay treats a report as valid for a minute, so it is refreshed while the app stays open.
+public func ayuGramPushSetForeground(_ active: Bool) {
+    ayuGramPushActiveTimer?.invalidate()
+    ayuGramPushActiveTimer = nil
+    guard active, !AyuGramPushConfig.baseURL.isEmpty, let subscription = ayuGramLoadSubscription() else {
+        return
+    }
+    func report() {
+        guard let url = URL(string: "\(AyuGramPushConfig.baseURL)/active?id=\(subscription.id)") else {
+            return
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 10.0
+        URLSession.shared.dataTask(with: request) { _, _, _ in }.resume()
+    }
+    report()
+    ayuGramPushActiveTimer = Timer.scheduledTimer(withTimeInterval: 45.0, repeats: true) { _ in
+        report()
+    }
+}

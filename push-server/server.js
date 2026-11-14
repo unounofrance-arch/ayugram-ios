@@ -180,6 +180,10 @@ const server = http.createServer(async (req, res) => {
       // Acknowledge anyway so Telegram does not retry a subscription we do not know.
       return json(res, 200, { ok: true, skipped: 'unknown' });
     }
+    // The app is on screen: the message is already visible, so no banner.
+    if ((subscription.activeUntil || 0) > Date.now()) {
+      return json(res, 200, { ok: true, skipped: 'active' });
+    }
     const body = await readBody(req);
     let message;
     try {
