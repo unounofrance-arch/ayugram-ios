@@ -1,0 +1,9 @@
+{
+  "name": "ayugram-push-relay",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  }
+}
