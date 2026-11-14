@@ -1532,7 +1532,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     
                     // MARK: Swiftgram
                     updateSGWebSettingsInteractivelly(context: context.context)
-                    updateSGGHSettingsInteractivelly(context: context.context)
                     let _ = (context.context.sharedContext.presentationData.start(next: { presentationData in
                         SGLocalizationManager.shared.downloadLocale(presentationData.strings.baseLanguageCode)
                     }))
@@ -2247,7 +2246,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     // MARK: Swiftgram
                     if !sgTasksLaunched {
                         updateSGWebSettingsInteractivelly(context: context)
-                        updateSGGHSettingsInteractivelly(context: context)
                         sgTasksLaunched = true
                     }
                     (context.downloadedMediaStoreManager as? DownloadedMediaStoreManagerImpl)?.runTasks()
