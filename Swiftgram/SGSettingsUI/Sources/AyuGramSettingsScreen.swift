@@ -125,8 +125,8 @@ private enum AyuEntry: ItemListNodeEntry, Equatable {
                 return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: ayuGramRowIcon(row.symbol, color: row.tint.color), title: row.title, text: row.subtitle, value: value, enabled: enabled, maximumNumberOfLines: 0, sectionId: section, style: .blocks, updated: { value in
                     arguments.toggle(key, value)
                 })
-            case let .link(link, label):
-                let icon = (link == .channel ? ayuGramRowImage("AyuUpdatesChannel") : nil) ?? ayuGramRowIcon(row.symbol, color: row.tint.color)
+            case let .link(_, label):
+                let icon = ayuGramRowIcon(row.symbol, color: row.tint.color)
                 return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: icon, title: row.title, label: label, sectionId: section, style: .blocks, action: {
                     arguments.open(link)
                 })
