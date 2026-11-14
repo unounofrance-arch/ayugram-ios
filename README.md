@@ -1,5 +1,7 @@
 # AyuGram for iOS
 
+> Полное описание проекта, архитектура, аудит и инструкции по поддержке — [docs/PROJECT.md](docs/PROJECT.md).
+
 Unofficial, open-source Telegram client for iOS built on [Swiftgram](https://github.com/Swiftgram/Telegram-iOS), which is itself based on [Telegram for iOS](https://github.com/TelegramMessenger/Telegram-iOS).
 
 The base is pinned to `Swiftgram/Telegram-iOS@cf8b23beaaac4126a396337ac2d5be13f9f76b66` (`versions.json`: Telegram 13.2, Xcode 27.1, Bazel 9.2.0).

@@ -162,6 +162,10 @@ struct ItemListPresentationData { var theme = CompatibilityTheme(); var strings 
 def check_silent_video(source: Path, output: Path):
     helper = source / 'submodules/Display/Source/AyuGramSilentVideo.swift'
     tests = Path(__file__).resolve().parent / 'tests/AyuGramSilentVideoTests.swift'
+    # The keep-alive helper was removed with the rest of the background tricks; the check and
+    # its fixture stay so the history is readable, but they must not run on a tree without it.
+    if not helper.exists() or not tests.exists():
+        return
     main = output / 'main.swift'
     main.write_text(tests.read_text(), encoding='utf-8')
     binary = output / 'silent-video-tests'
