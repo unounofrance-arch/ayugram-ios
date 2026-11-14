@@ -10,8 +10,6 @@
 "Ayu.BuildModified" = "Змінена";
 "Ayu.BuildChecking" = "Перевіряється…";
 "Ayu.BuildUnknown" = "Не перевірена";
-"Ayu.BuildInfoOfficial" = "Це офіційна збірка AyuGram з каналу @ayugramiosupdates.";
-"Ayu.BuildInfoModified" = "Ця збірка відрізняється від офіційної: її міг змінити будь-хто. Завантажуй AyuGram лише з каналу @ayugramiosupdates і ніколи не входь у чужий Apple ID.";
 "Ayu.BuildInfoUnknown" = "Збірку поки не вдалося перевірити. Перевірка повториться під час наступного запуску.";
 "Ayu.BuildDetails" = "Збірка: %@\nВстановлена через: %@\nСертифікат: %@\nTeam ID: %@";
 "Ayu.SourceSideload" = "Власний сертифікат (SideStore)";
@@ -23,7 +21,6 @@
 "Ayu.AnonymousStats" = "Анонімна статистика";
 "Ayu.AnonymousStatsInfo" = "Раз на день AyuGram надсилає номер збірки, спосіб встановлення та країну, а для змінених або чужих копій ще й сертифікат підпису. ID акаунта надсилається лише як незворотний хеш: його можна звірити тільки з шахраєм, на якого поскаржилися. Номер телефону й листування ніколи не надсилаються. Це допомагає знаходити шахрайські копії AyuGram і шахраїв.";
 "Ayu.ScamTitle" = "Шахрайська копія AyuGram";
-"Ayu.ScamText" = "Цю копію AyuGram поширюють шахраї, наприклад через чужий Apple ID. Вийди з чужого Apple ID у налаштуваннях iPhone, видали цю програму й завантаж AyuGram лише з каналу @ayugramiosupdates.";
 "Ayu.ScamChannel" = "Офіційний канал";
 "Ayu.CheckUpdates" = "Перевірити оновлення";
 "Ayu.UpToDate" = "У вас остання версія.";
@@ -419,17 +416,11 @@
 "Ayu.ViewDeletedInfo" = "Чати, де на цьому пристрої збережено видалені повідомлення. Відкрий чат, щоб переглянути його видалені повідомлення або весь чат.";
 "Ayu.ViewDeletedEmpty" = "Видалених повідомлень поки немає.";
 "Ayu.ConfirmReadReceipt" = "Підтверджувати надсилання прочитання";
-"Ayu.BannedTitle" = "AyuGram заблоковано";
-"Ayu.BannedText" = "На тебе поскаржилися, що ти обманюєш людей за допомогою AyuGram, тому AyuGram на цьому пристрої заблоковано. Якщо це помилка, напиши в @ayugramiosupdates.";
-"Ayu.WarnTitle" = "Попередження";
-"Ayu.WarnText" = "На тебе поскаржилися, що ти обманюєш людей за допомогою AyuGram. Якщо це триватиме, AyuGram для тебе заблокують.";
-"Ayu.WarnOk" = "Зрозуміло";
 "Ayu.ReportAttachInfo" = "Прикріпити скриншоти або відео як доказ? До 5 файлів, відео до 20 МБ.";
 "Ayu.ReportAttach" = "Прикріпити фото або відео";
 "Ayu.ReportSendNow" = "Надіслати без вкладень";
 "Ayu.ReportAttachFailed" = "Скаргу надіслано, але частина вкладень не завантажилася.";
 "Ayu.Reason" = "Причина: %@";
-"Ayu.BannedTextReason" = "AyuGram для твого акаунта заблоковано. Якщо це помилка, напиши в @ayugramiosupdates.";
 "Ayu.Reason.scam" = "шахрайство";
 "Ayu.Reason.resale" = "продаж AyuGram";
 "Ayu.Reason.abuse" = "спам і зловживання";
