@@ -244,7 +244,7 @@ public func ayuGramDisablePush(account: Account) -> Signal<Void, NoError> {
     }
 }
 
-private var ayuGramPushActiveTimer: Timer?
+private var ayuGramPushActiveTimer: Foundation.Timer?
 
 /// Tells the relay that the app is on screen, so it skips the banner while the chat is open.
 /// The relay treats a report as valid for a minute, so it is refreshed while the app stays open.
@@ -264,7 +264,7 @@ public func ayuGramPushSetForeground(_ active: Bool) {
         URLSession.shared.dataTask(with: request) { _, _, _ in }.resume()
     }
     report()
-    ayuGramPushActiveTimer = Timer.scheduledTimer(withTimeInterval: 45.0, repeats: true) { _ in
+    ayuGramPushActiveTimer = Foundation.Timer.scheduledTimer(withTimeInterval: 45.0, repeats: true) { _ in
         report()
     }
 }
