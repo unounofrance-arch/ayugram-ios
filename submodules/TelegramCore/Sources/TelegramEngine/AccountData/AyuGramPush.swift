@@ -27,12 +27,27 @@ public enum AyuGramPushConfig {
             return compiledBaseURL
         }
         set {
-            UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: defaultsKey)
+            UserDefaults.standard.set(ayuGramNormalizeRelay(newValue), forKey: defaultsKey)
         }
     }
 
     /// Baked into the build; the in-app field overrides it.
     public static var compiledBaseURL: String = "https://push.czechcloud.info"
+}
+
+/// Accepts "push.example.com", "https://push.example.com/" and returns a usable base URL.
+private func ayuGramNormalizeRelay(_ value: String) -> String {
+    var text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    while text.hasSuffix("/") {
+        text.removeLast()
+    }
+    guard !text.isEmpty else {
+        return ""
+    }
+    if !text.contains("://") {
+        text = "https://" + text
+    }
+    return text
 }
 
 /// The Bark key, kept in the Keychain: it is a credential that lets anyone holding it push
