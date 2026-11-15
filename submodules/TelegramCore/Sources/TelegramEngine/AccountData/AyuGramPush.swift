@@ -216,15 +216,38 @@ private func ayuGramUploadRegistration(_ subscription: AyuGramPushSubscription, 
     }
 }
 
+/// The endpoint Telegram currently holds for this device, rebuilt from the relay address so the
+/// value can be compared with what the relay sees in its log.
+public func ayuGramPushEndpoint() -> String? {
+    guard let stored = ayuGramLoadSubscription() else {
+        return nil
+    }
+    let baseURL = AyuGramPushConfig.baseURL
+    guard !baseURL.isEmpty else {
+        return stored.endpoint
+    }
+    return "\(baseURL)/push/\(stored.id)"
+}
+
 /// Registers this session for Web Push and hands the subscription to the relay together with the
 /// Bark key the user copied from the Bark app. An empty key is allowed: the relay may already hold
 /// one in its environment, which is the usual setup for a single device.
 public func ayuGramEnablePush(account: Account, barkKey: String) -> Signal<Bool, NoError> {
     let baseURL = AyuGramPushConfig.baseURL
     let barkKey = barkKey.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !baseURL.isEmpty, let subscription = ayuGramMakeSubscription(baseURL: baseURL) else {
+    guard !baseURL.isEmpty, let stored = ayuGramMakeSubscription(baseURL: baseURL) else {
         return .single(false)
     }
+    // The endpoint is rebuilt from the address currently in the settings. A subscription created
+    // earlier keeps its old endpoint, and Telegram would push to an address that never reaches the
+    // relay while /register happily succeeds against the new one.
+    var subscription = stored
+    let endpoint = "\(baseURL)/push/\(stored.id)"
+    if subscription.endpoint != endpoint {
+        subscription.endpoint = endpoint
+        ayuGramSaveSubscription(subscription)
+    }
+
     let key = (try? P256.KeyAgreement.PrivateKey(rawRepresentation: subscription.privateKey)) ?? P256.KeyAgreement.PrivateKey()
     let token = ayuGramSubscriptionJSON(subscription, publicKey: key.publicKey.x963Representation)
 
