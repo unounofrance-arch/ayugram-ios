@@ -1,14 +1,19 @@
 // AyuGram push relay (Bark variant) — runs on your own server, no Apple Developer account needed.
 //
-// Telegram cannot send APNs pushes to a fork: it holds no certificate for our bundle id. It can,
-// however, deliver a Web Push (token type 10) to any HTTPS endpoint, encrypted with RFC 8291
-// (aes128gcm). This service decrypts that body and forwards the notification to the Bark app,
-// which owns the APNs certificate. The banner therefore comes from Bark, not from AyuGram.
+// Telegram delivers notifications to a Web Push subscription (token type 10) over HTTPS. Two
+// encodings exist in the wild and this service accepts both:
+//
+//   aes128gcm  RFC 8291 — header salt(16) | rs(4) | idlen(1) | keyid | ciphertext+tag
+//   aesgcm     older draft — same header layout, different key derivation and padding
+//
+// The body is decrypted, the notification text is read, and the message is forwarded to Bark,
+// which owns the APNs certificate. Everything that fails is logged with the first bytes of the
+// body, because a silent drop is impossible to debug from the phone.
 //
 // Run:
 //   BARK_KEY=<device key from the Bark app> PORT=8080 node server.js
 //
-// Optional: BARK_SERVER (default https://api.day.app), BARK_GROUP (default AyuGram).
+// Optional: BARK_SERVER (default https://api.day.app), BARK_GROUP (default AyuGram), HOST.
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -19,53 +24,119 @@ const BARK_KEY = process.env.BARK_KEY || '';
 const BARK_SERVER = (process.env.BARK_SERVER || 'https://api.day.app').replace(/\/+$/, '');
 const BARK_GROUP = process.env.BARK_GROUP || 'AyuGram';
 
-// subscription id -> { privateKey, auth, barkKey, updated }
+// subscription id -> { privateKey, auth, barkKey, activeUntil, updated }
 const subscriptions = new Map();
 
-// ---------------------------------------------------------------- RFC 8291 decryption
+// ---------------------------------------------------------------- decryption
 
 function hkdf(ikm, salt, info, length) {
   return Buffer.from(crypto.hkdfSync('sha256', ikm, salt, info, length));
 }
 
-/// Decrypts one aes128gcm body produced by Telegram's push service.
-/// The body is: salt(16) | rs(4) | idlen(1) | keyid(idlen) | ciphertext+tag.
-function decryptPush(body, privateKey, authSecret) {
-  const salt = body.subarray(0, 16);
-  const idlen = body[20];
-  const keyId = body.subarray(21, 21 + idlen);
-  const ciphertext = body.subarray(21 + idlen);
-  if (keyId.length !== 65 || ciphertext.length < 17) {
-    throw new Error('bad body');
+/// Parses the shared header both encodings use. Returns null when the body cannot be one of them.
+function readHeader(body) {
+  if (body.length < 22) {
+    return null;
   }
+  const salt = body.subarray(0, 16);
+  const rs = body.readUInt32BE(16);
+  const idlen = body[20];
+  if (idlen !== 65 || body.length < 21 + idlen + 16) {
+    return null;
+  }
+  return {
+    salt,
+    rs,
+    keyId: body.subarray(21, 21 + idlen),
+    ciphertext: body.subarray(21 + idlen)
+  };
+}
 
+function sharedSecret(privateKey, keyId) {
   const ecdh = crypto.createECDH('prime256v1');
   ecdh.setPrivateKey(privateKey);
-  const sharedSecret = ecdh.computeSecret(keyId);
+  return { secret: ecdh.computeSecret(keyId), publicKey: ecdh.getPublicKey() };
+}
 
-  // ikm = HKDF(auth_secret, ecdh_secret, "WebPush: info" || 0x00 || ua_public || as_public, 32)
-  const keyInfo = Buffer.concat([Buffer.from('WebPush: info\0'), keyId, ecdh.getPublicKey()]);
-  const ikm = hkdf(sharedSecret, authSecret, keyInfo, 32);
-
-  const cek = hkdf(ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
-  const nonce = hkdf(ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12);
-
-  const decipher = crypto.createDecipheriv('aes-128-gcm', cek, nonce);
-  decipher.setAuthTag(ciphertext.subarray(ciphertext.length - 16));
-  const padded = Buffer.concat([
-    decipher.update(ciphertext.subarray(0, ciphertext.length - 16)),
-    decipher.final()
-  ]);
-
-  // Record padding: zero bytes after the 0x02 delimiter.
+function stripPadding(padded, delimiter) {
   let end = padded.length - 1;
   while (end >= 0 && padded[end] === 0) {
     end -= 1;
   }
-  if (end < 0 || padded[end] !== 0x02) {
-    throw new Error('bad padding');
+  if (end < 0 || padded[end] !== delimiter) {
+    return null;
   }
   return padded.subarray(0, end);
+}
+
+/// RFC 8291: ikm = HKDF(auth, ecdh, "WebPush: info" || 0x00 || ua_public || as_public).
+function decryptAes128Gcm(header, privateKey, authSecret) {
+  const { secret, publicKey } = sharedSecret(privateKey, header.keyId);
+  const keyInfo = Buffer.concat([Buffer.from('WebPush: info\0'), header.keyId, publicKey]);
+  const ikm = hkdf(secret, authSecret, keyInfo, 32);
+  const cek = hkdf(ikm, header.salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = hkdf(ikm, header.salt, Buffer.from('Content-Encoding: nonce\0'), 12);
+
+  const decipher = crypto.createDecipheriv('aes-128-gcm', cek, nonce);
+  decipher.setAuthTag(header.ciphertext.subarray(header.ciphertext.length - 16));
+  const padded = Buffer.concat([
+    decipher.update(header.ciphertext.subarray(0, header.ciphertext.length - 16)),
+    decipher.final()
+  ]);
+  return stripPadding(padded, 0x02);
+}
+
+/// Older draft: the auth secret is the HKDF salt and the context binds both public keys.
+function decryptAesGcm(header, privateKey, authSecret) {
+  const { secret, publicKey } = sharedSecret(privateKey, header.keyId);
+  const prk = hkdf(secret, authSecret, Buffer.from('Content-Encoding: auth\0'), 32);
+
+  const context = Buffer.concat([
+    Buffer.from('P-256\0'),
+    Buffer.from([0, publicKey.length]),
+    publicKey,
+    Buffer.from([0, header.keyId.length]),
+    header.keyId
+  ]);
+  const ikm = hkdf(prk, Buffer.alloc(0), context, 32);
+  const cek = hkdf(ikm, header.salt, Buffer.from('Content-Encoding: aesgcm\0'), 16);
+  const nonce = hkdf(ikm, header.salt, Buffer.from('Content-Encoding: nonce\0'), 12);
+
+  const decipher = crypto.createDecipheriv('aes-128-gcm', cek, nonce);
+  decipher.setAuthTag(header.ciphertext.subarray(header.ciphertext.length - 16));
+  const padded = Buffer.concat([
+    decipher.update(header.ciphertext.subarray(0, header.ciphertext.length - 16)),
+    decipher.final()
+  ]);
+  return stripPadding(padded, 0x02);
+}
+
+/// Tries both encodings and reports which one worked, or why nothing did.
+function decryptPush(body, privateKey, authSecret) {
+  const header = readHeader(body);
+  if (!header) {
+    return {
+      ok: false,
+      reason: `unexpected header: ${body.length} bytes, starts ${body.subarray(0, 24).toString('hex')}`
+    };
+  }
+  const attempts = [
+    ['aes128gcm', decryptAes128Gcm],
+    ['aesgcm', decryptAesGcm]
+  ];
+  const failures = [];
+  for (const [name, decoder] of attempts) {
+    try {
+      const plaintext = decoder(header, privateKey, authSecret);
+      if (plaintext) {
+        return { ok: true, encoding: name, plaintext };
+      }
+      failures.push(`${name}: bad padding`);
+    } catch (error) {
+      failures.push(`${name}: ${error.message}`);
+    }
+  }
+  return { ok: false, reason: failures.join(' | ') };
 }
 
 // ---------------------------------------------------------------- Telegram payload
@@ -93,7 +164,6 @@ function readPushPayload(plaintext) {
     const peer = first.chat_id ?? first.peer_id ?? first.dialog_id;
     const messageId = first.msg_id ?? first.message_id;
     if (peer !== undefined && messageId !== undefined) {
-      // tg:// opens AyuGram itself, straight in that chat.
       url = `tg://openmessage?chat_id=${encodeURIComponent(peer)}&message_id=${encodeURIComponent(messageId)}`;
     }
   } catch {
@@ -114,7 +184,6 @@ async function sendBark(key, message) {
     body: message.body,
     group: BARK_GROUP,
     sound: 'default',
-    // Tapping the banner opens the chat instead of the Bark app.
     ...(message.url ? { url: message.url } : {})
   };
   const response = await fetch(`${BARK_SERVER}/${encodeURIComponent(key)}`, {
@@ -150,7 +219,6 @@ async function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
-  // The app registers its subscription keys and, optionally, its own Bark key.
   if (req.method === 'POST' && url.pathname === '/register') {
     let data;
     try {
@@ -166,44 +234,51 @@ const server = http.createServer(async (req, res) => {
       privateKey: Buffer.from(privateKey, 'base64url'),
       auth: Buffer.from(auth, 'base64url'),
       barkKey: barkKey || BARK_KEY,
+      activeUntil: 0,
       updated: Date.now()
     });
-    console.log(`registered ${id} (${subscriptions.size} total)`);
+    console.log(`registered ${id} (${subscriptions.size} total, key ${Buffer.from(privateKey, 'base64url').length} bytes)`);
     return json(res, 200, { ok: true });
   }
 
-  // Telegram delivers here; the subscription id is the last path segment.
   if (req.method === 'POST' && url.pathname.startsWith('/push/')) {
     const id = url.pathname.slice('/push/'.length);
     const subscription = subscriptions.get(id);
     if (!subscription) {
-      // Acknowledge anyway so Telegram does not retry a subscription we do not know.
       return json(res, 200, { ok: true, skipped: 'unknown' });
     }
-    // The app is on screen: the message is already visible, so no banner.
     if ((subscription.activeUntil || 0) > Date.now()) {
       return json(res, 200, { ok: true, skipped: 'active' });
     }
     const body = await readBody(req);
-    let message;
-    try {
-      message = readPushPayload(decryptPush(body, subscription.privateKey, subscription.auth));
-    } catch (error) {
-      console.log(`decrypt failed for ${id}: ${error.message}`);
+    const encoding = req.headers['content-encoding'] || '(none)';
+    const result = decryptPush(body, subscription.privateKey, subscription.auth);
+    if (!result.ok) {
+      console.log(`decrypt failed for ${id}: ${result.reason} [encoding=${encoding}, ${body.length} bytes]`);
       return json(res, 200, { ok: true, skipped: 'decrypt' });
     }
+    const message = readPushPayload(result.plaintext);
     if (!subscription.barkKey) {
       console.log(`no Bark key for ${id}; notification dropped`);
       return json(res, 200, { ok: true, skipped: 'no-key' });
     }
-    console.log(`push ${id}: ${message.title} — ${message.body.slice(0, 60)}`);
+    console.log(`push ${id} [${result.encoding}]: ${message.title} — ${message.body.slice(0, 60)}`);
     try {
-      const result = await sendBark(subscription.barkKey, message);
-      if (result.status !== 200) {
-        console.log(`bark ${result.status}: ${result.detail}`);
+      const sent = await sendBark(subscription.barkKey, message);
+      if (sent.status !== 200) {
+        console.log(`bark ${sent.status}: ${sent.detail}`);
       }
     } catch (error) {
       console.log(`bark failed: ${error.message}`);
+    }
+    return json(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/active') {
+    const id = url.searchParams.get('id');
+    const subscription = subscriptions.get(id);
+    if (subscription) {
+      subscription.activeUntil = Date.now() + 60 * 1000;
     }
     return json(res, 200, { ok: true });
   }
