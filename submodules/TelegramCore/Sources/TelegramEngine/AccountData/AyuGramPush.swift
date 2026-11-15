@@ -8,8 +8,8 @@ import MtProtoKit
 /// Push delivery for a sideloaded build.
 ///
 /// Telegram cannot send APNs pushes to a fork: it holds no certificate for our bundle id. It can,
-/// however, deliver a Web Push (token type 10) to any HTTPS endpoint. So this device generates a
-/// P-256 subscription, hands the endpoint to Telegram, and uploads the same keys to the user's own
+/// however, deliver a Web Push (token type 10) to any HTTPS endpoint. So this device asks the user's
+/// own relay for a subscription, hands that endpoint to Telegram, and the relay keeps the private
 /// relay, which decrypts each push and forwards it to Bark — the app that owns the APNs
 /// certificate. No Apple Developer account is involved, and the banner comes from Bark.
 ///
@@ -115,19 +115,15 @@ private enum AyuGramPushKeychain {
     }
 }
 
-/// The subscription this device registered, kept so it can be re-registered or removed later.
+/// The subscription this device registered. It holds only public material: the key pair lives on
+/// the relay, which is what makes a mismatch between the token in Telegram and the relay impossible.
+/// `scheme` marks the relay-owned layout, so an older stored subscription is discarded.
 private struct AyuGramPushSubscription: Codable {
     var id: String
-    var privateKey: Data
-    var auth: Data
+    var publicKey: String
+    var auth: String
     var endpoint: String
-}
-
-private func ayuGramBase64URL(_ data: Data) -> String {
-    data.base64EncodedString()
-        .replacingOccurrences(of: "+", with: "-")
-        .replacingOccurrences(of: "/", with: "_")
-        .replacingOccurrences(of: "=", with: "")
+    var scheme: Int
 }
 
 /// The subscription file lives in Application Support. Keychain is unreliable for an unsigned
@@ -165,53 +161,61 @@ private func ayuGramSaveSubscription(_ subscription: AyuGramPushSubscription) {
 /// The public key this device handed to Telegram, so it can be compared with what the relay derives
 /// from the private key it was given.
 public func ayuGramPushPublicKey() -> String? {
-    guard let subscription = ayuGramLoadSubscription() else {
+    guard let subscription = ayuGramLoadSubscription(), subscription.scheme == ayuGramPushScheme else {
         return nil
     }
-    let key = (try? P256.KeyAgreement.PrivateKey(rawRepresentation: subscription.privateKey)) ?? P256.KeyAgreement.PrivateKey()
-    return ayuGramBase64URL(key.publicKey.x963Representation)
+    return subscription.publicKey
 }
 
-/// Creates the key pair and the subscription id, or reuses the stored one.
-private func ayuGramMakeSubscription(baseURL: String) -> AyuGramPushSubscription? {
-    if let existing = ayuGramLoadSubscription() {
-        return existing
-    }
-    let key = P256.KeyAgreement.PrivateKey()
-    var auth = Data(count: 16)
-    let authResult = auth.withUnsafeMutableBytes { buffer -> Int32 in
-        guard let base = buffer.baseAddress else {
-            return errSecParam
+/// Layout version of the stored subscription: 2 means the relay owns the key pair.
+private let ayuGramPushScheme = 2
+
+/// Asks the relay for a subscription. The reply carries the public key and the auth secret; the
+/// private key never leaves the server.
+private func ayuGramSubscribe(baseURL: String, barkKey: String) -> Signal<AyuGramPushSubscription?, NoError> {
+    return Signal { subscriber in
+        guard let url = URL(string: "\(baseURL)/subscribe") else {
+            subscriber.putNext(nil)
+            subscriber.putCompletion()
+            return EmptyDisposable
         }
-        return SecRandomCopyBytes(kSecRandomDefault, 16, base)
-    }
-    guard authResult == errSecSuccess else {
-        return nil
-    }
-    var idBytes = Data(count: 12)
-    let idResult = idBytes.withUnsafeMutableBytes { buffer -> Int32 in
-        guard let base = buffer.baseAddress else {
-            return errSecParam
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 15.0
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["barkKey": barkKey])
+
+        let task = URLSession.shared.dataTask(with: request) { data, _, _ in
+            guard let data = data,
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let id = object["id"] as? String,
+                  let publicKey = object["publicKey"] as? String,
+                  let auth = object["auth"] as? String else {
+                subscriber.putNext(nil)
+                subscriber.putCompletion()
+                return
+            }
+            let subscription = AyuGramPushSubscription(
+                id: id,
+                publicKey: publicKey,
+                auth: auth,
+                endpoint: "\(baseURL)/push/\(id)",
+                scheme: ayuGramPushScheme
+            )
+            ayuGramSaveSubscription(subscription)
+            subscriber.putNext(subscription)
+            subscriber.putCompletion()
         }
-        return SecRandomCopyBytes(kSecRandomDefault, 12, base)
+        task.resume()
+        return ActionDisposable {
+            task.cancel()
+        }
     }
-    guard idResult == errSecSuccess else {
-        return nil
-    }
-    let id = idBytes.map { String(format: "%02x", $0) }.joined()
-    let subscription = AyuGramPushSubscription(
-        id: id,
-        privateKey: key.rawRepresentation,
-        auth: auth,
-        endpoint: "\(baseURL)/push/\(id)"
-    )
-    ayuGramSaveSubscription(subscription)
-    return subscription
 }
 
 /// The JSON Telegram expects as the token of a Web Push registration.
-private func ayuGramSubscriptionJSON(_ subscription: AyuGramPushSubscription, publicKey: Data) -> String {
-    let keys = "{\"p256dh\":\"\(ayuGramBase64URL(publicKey))\",\"auth\":\"\(ayuGramBase64URL(subscription.auth))\"}"
+private func ayuGramSubscriptionJSON(_ subscription: AyuGramPushSubscription) -> String {
+    let keys = "{\"p256dh\":\"\(subscription.publicKey)\",\"auth\":\"\(subscription.auth)\"}"
     return "{\"endpoint\":\"\(subscription.endpoint)\",\"keys\":\(keys)}"
 }
 
@@ -227,12 +231,10 @@ private func ayuGramUploadRegistration(_ subscription: AyuGramPushSubscription, 
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 15.0
-        let key = (try? P256.KeyAgreement.PrivateKey(rawRepresentation: subscription.privateKey)) ?? P256.KeyAgreement.PrivateKey()
         let payload: [String: String] = [
             "id": subscription.id,
-            "privateKey": ayuGramBase64URL(subscription.privateKey),
-            "auth": ayuGramBase64URL(subscription.auth),
-            "publicKey": ayuGramBase64URL(key.publicKey.x963Representation),
+            "auth": subscription.auth,
+            "publicKey": subscription.publicKey,
             "barkKey": barkKey
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: payload)
@@ -265,33 +267,44 @@ public func ayuGramPushEndpoint() -> String? {
 public func ayuGramEnablePush(account: Account, barkKey: String) -> Signal<Bool, NoError> {
     let baseURL = AyuGramPushConfig.baseURL
     let barkKey = barkKey.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !baseURL.isEmpty, let stored = ayuGramMakeSubscription(baseURL: baseURL) else {
+    guard !baseURL.isEmpty else {
         return .single(false)
     }
-    // The endpoint is rebuilt from the address currently in the settings. A subscription created
-    // earlier keeps its old endpoint, and Telegram would push to an address that never reaches the
-    // relay while /register happily succeeds against the new one.
-    var subscription = stored
-    let endpoint = "\(baseURL)/push/\(stored.id)"
-    if subscription.endpoint != endpoint {
-        subscription.endpoint = endpoint
-        ayuGramSaveSubscription(subscription)
+
+    let subscription: Signal<AyuGramPushSubscription?, NoError>
+    if let stored = ayuGramLoadSubscription(), stored.scheme == ayuGramPushScheme {
+        var updated = stored
+        let endpoint = "\(baseURL)/push/\(stored.id)"
+        if updated.endpoint != endpoint {
+            updated.endpoint = endpoint
+            ayuGramSaveSubscription(updated)
+        }
+        subscription = .single(updated)
+    } else {
+        // No subscription yet, or one created by an older build whose key pair only existed on the
+        // device. Either way the relay is asked for a fresh one, so the token in Telegram and the
+        // key on the relay come from the same source.
+        subscription = ayuGramSubscribe(baseURL: baseURL, barkKey: barkKey)
     }
 
-    let key = (try? P256.KeyAgreement.PrivateKey(rawRepresentation: subscription.privateKey)) ?? P256.KeyAgreement.PrivateKey()
-    let token = ayuGramSubscriptionJSON(subscription, publicKey: key.publicKey.x963Representation)
-
-    let register = account.network.request(Api.functions.account.registerDevice(flags: 0, tokenType: 10, token: token, appSandbox: .boolFalse, secret: Buffer(data: Data()), otherUids: []))
-    |> map { _ -> Bool in true }
-    |> `catch` { _ -> Signal<Bool, NoError> in .single(false) }
-
-    return register
-    |> mapToSignal { registered -> Signal<Bool, NoError> in
-        guard registered else {
+    return subscription
+    |> mapToSignal { subscription -> Signal<Bool, NoError> in
+        guard let subscription else {
             return .single(false)
         }
-        return ayuGramUploadRegistration(subscription, barkKey: barkKey, baseURL: baseURL)
-        |> map { true }
+        let token = ayuGramSubscriptionJSON(subscription)
+        let register = account.network.request(Api.functions.account.registerDevice(flags: 0, tokenType: 10, token: token, appSandbox: .boolFalse, secret: Buffer(data: Data()), otherUids: []))
+        |> map { _ -> Bool in true }
+        |> `catch` { _ -> Signal<Bool, NoError> in .single(false) }
+
+        return register
+        |> mapToSignal { registered -> Signal<Bool, NoError> in
+            guard registered else {
+                return .single(false)
+            }
+            return ayuGramUploadRegistration(subscription, barkKey: barkKey, baseURL: baseURL)
+            |> map { true }
+        }
     }
 }
 
@@ -300,8 +313,7 @@ public func ayuGramDisablePush(account: Account) -> Signal<Void, NoError> {
     guard let subscription = ayuGramLoadSubscription() else {
         return .complete()
     }
-    let key = (try? P256.KeyAgreement.PrivateKey(rawRepresentation: subscription.privateKey)) ?? P256.KeyAgreement.PrivateKey()
-    let token = ayuGramSubscriptionJSON(subscription, publicKey: key.publicKey.x963Representation)
+    let token = ayuGramSubscriptionJSON(subscription)
     let unregister = account.network.request(Api.functions.account.unregisterDevice(tokenType: 10, token: token, otherUids: []))
     |> `catch` { _ -> Signal<Api.Bool, NoError> in .single(.boolFalse) }
     |> map { _ -> Void in Void() }

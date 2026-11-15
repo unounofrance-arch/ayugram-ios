@@ -284,6 +284,33 @@ async function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
+  // The relay owns the key pair: the app asks for a subscription and only ever holds the public
+  // half. Telegram encrypts to that public key, the relay decrypts with the private one it never
+  // handed out, so the two can never drift apart.
+  if (req.method === 'POST' && url.pathname === '/subscribe') {
+    let data = {};
+    try {
+      const raw = (await readBody(req)).toString('utf8');
+      data = raw ? JSON.parse(raw) : {};
+    } catch {
+      return json(res, 400, { error: 'bad json' });
+    }
+    const ecdh = crypto.createECDH('prime256v1');
+    ecdh.generateKeys();
+    const id = crypto.randomBytes(12).toString('hex');
+    const auth = crypto.randomBytes(16).toString('base64url');
+    const publicKey = ecdh.getPublicKey().toString('base64url');
+    subscriptions.set(id, {
+      privateKey: ecdh.getPrivateKey().toString('base64url'),
+      auth,
+      barkKey: data.barkKey || BARK_KEY,
+      activeUntil: 0
+    });
+    saveSubscriptions();
+    console.log(`subscribed ${id} (relay-generated key ${publicKey.slice(0, 16)}…)`);
+    return json(res, 200, { id, publicKey, auth, path: `/push/${id}` });
+  }
+
   if (req.method === 'POST' && url.pathname === '/register') {
     let data;
     try {
@@ -292,8 +319,25 @@ const server = http.createServer(async (req, res) => {
       return json(res, 400, { error: 'bad json' });
     }
     const { id, privateKey, auth, barkKey, publicKey } = data;
-    if (!id || !privateKey || !auth) {
-      return json(res, 400, { error: 'id, privateKey and auth are required' });
+    if (!id) {
+      return json(res, 400, { error: 'id is required' });
+    }
+    // A client that obtained its subscription from /subscribe only updates the Bark key here: the
+    // private key already lives on this server and must not be replaced by anything else.
+    if (!privateKey) {
+      const existing = subscriptions.get(id);
+      if (!existing) {
+        return json(res, 404, { error: 'unknown subscription; call /subscribe first' });
+      }
+      if (barkKey) {
+        existing.barkKey = barkKey;
+        saveSubscriptions();
+      }
+      console.log(`updated ${id} (bark key ${barkKey ? 'set' : 'kept'}, key ${existing.privateKey.slice(0, 8)}…)`);
+      return json(res, 200, { ok: true });
+    }
+    if (!auth) {
+      return json(res, 400, { error: 'auth is required with a private key' });
     }
     const key = Buffer.from(privateKey, 'base64url');
     const ecdh = crypto.createECDH('prime256v1');
