@@ -307,7 +307,15 @@ public func ayuGramSettingsScreen(context: AccountContext) -> ViewController {
             alert.addAction(UIAlertAction(title: "OK", style: .default, handler: { [weak alert] _ in
                 AyuGramPushConfig.baseURL = alert?.textFields?.first?.text ?? ""
                 ayuGramSetBarkKey(alert?.textFields?.last?.text)
-                let _ = ayuGramEnablePushFromSettings(account: context.account).startStandalone()
+                let _ = (ayuGramEnablePushFromSettings(account: context.account)
+                |> deliverOnMainQueue).startStandalone(next: { registered in
+                    let text = registered
+                        ? "Подписка отправлена на релей. Проверь журнал сервера: должна появиться строка registered."
+                        : "Не удалось зарегистрировать подписку. Проверь адрес релея и что сервер отвечает на /health."
+                    let result = UIAlertController(title: "Push через Bark", message: text, preferredStyle: .alert)
+                    result.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
+                    context.sharedContext.mainWindow?.presentNative(result)
+                })
             }))
             context.sharedContext.mainWindow?.presentNative(alert)
         case .silentSending:
