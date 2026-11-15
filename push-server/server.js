@@ -104,7 +104,8 @@ function decryptAes128Gcm(body, privateKey, authSecret) {
   const ciphertext = body.subarray(21 + idlen);
 
   const { secret, publicKey } = sharedSecret(privateKey, keyId);
-  const keyInfo = Buffer.concat([Buffer.from('WebPush: info\0'), keyId, publicKey]);
+  // RFC 8291: "WebPush: info" || 0x00 || ua_public || as_public — our key first, Telegram's second.
+  const keyInfo = Buffer.concat([Buffer.from('WebPush: info\0'), publicKey, keyId]);
   const ikm = hkdf(secret, authSecret, keyInfo, 32);
   const cek = hkdf(ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
   const nonce = hkdf(ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12);
@@ -328,13 +329,15 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true, skipped: 'decrypt' });
     }
     const message = readPushPayload(result.plaintext);
-    if (!subscription.barkKey) {
-      console.log(`no Bark key for ${id}; notification dropped`);
+    // A subscription stored before BARK_KEY was set carries no key of its own.
+    const barkKey = subscription.barkKey || BARK_KEY;
+    if (!barkKey) {
+      console.log(`no Bark key for ${id}; decrypted "${message.title} — ${message.body.slice(0, 40)}" but cannot deliver`);
       return json(res, 200, { ok: true, skipped: 'no-key' });
     }
     console.log(`push ${id} [${result.encoding}]: ${message.title} — ${message.body.slice(0, 60)}`);
     try {
-      const sent = await sendBark(subscription.barkKey, message);
+      const sent = await sendBark(barkKey, message);
       if (sent.status !== 200) {
         console.log(`bark ${sent.status}: ${sent.detail}`);
       }
@@ -351,6 +354,24 @@ const server = http.createServer(async (req, res) => {
       subscription.activeUntil = Date.now() + 60 * 1000;
     }
     return json(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/test') {
+    if (!BARK_KEY) {
+      return json(res, 400, { error: 'BARK_KEY is not set in the environment' });
+    }
+    try {
+      const sent = await sendBark(BARK_KEY, {
+        title: 'AyuGram',
+        body: 'Тестовое уведомление с релея',
+        url: null
+      });
+      console.log(`bark test: ${sent.status} ${sent.detail}`);
+      return json(res, 200, { ok: sent.status === 200, status: sent.status, detail: sent.detail });
+    } catch (error) {
+      console.log(`bark test failed: ${error.message}`);
+      return json(res, 500, { error: error.message });
+    }
   }
 
   if (req.method === 'GET' && url.pathname === '/health') {
