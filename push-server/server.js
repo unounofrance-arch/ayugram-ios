@@ -291,11 +291,16 @@ const server = http.createServer(async (req, res) => {
     } catch {
       return json(res, 400, { error: 'bad json' });
     }
-    const { id, privateKey, auth, barkKey } = data;
+    const { id, privateKey, auth, barkKey, publicKey } = data;
     if (!id || !privateKey || !auth) {
       return json(res, 400, { error: 'id, privateKey and auth are required' });
     }
     const key = Buffer.from(privateKey, 'base64url');
+    const ecdh = crypto.createECDH('prime256v1');
+    ecdh.setPrivateKey(key);
+    const derived = ecdh.getPublicKey().toString('base64url');
+    const claimed = typeof publicKey === 'string' && publicKey ? publicKey : null;
+    const match = claimed ? (claimed === derived ? 'MATCH' : 'MISMATCH') : 'unreported';
     subscriptions.set(id, {
       privateKey,
       auth,
@@ -303,8 +308,11 @@ const server = http.createServer(async (req, res) => {
       activeUntil: 0
     });
     saveSubscriptions();
-    console.log(`registered ${id} (${subscriptions.size} total, private key ${key.length} bytes)`);
-    return json(res, 200, { ok: true });
+    console.log(`registered ${id} (${subscriptions.size} total, private key ${key.length} bytes, public key ${derived} ${match})`);
+    if (match === 'MISMATCH') {
+      console.log(`  the app says ${claimed}; the relay derives ${derived} — Telegram encrypts to the app's key`);
+    }
+    return json(res, 200, { ok: true, publicKey: derived, match });
   }
 
   if (req.method === 'POST' && url.pathname.startsWith('/push/')) {

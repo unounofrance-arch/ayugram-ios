@@ -310,8 +310,9 @@ public func ayuGramSettingsScreen(context: AccountContext) -> ViewController {
                 let _ = (ayuGramEnablePushFromSettings(account: context.account)
                 |> deliverOnMainQueue).startStandalone(next: { registered in
                     let endpoint = ayuGramPushEndpoint() ?? "—"
+                    let key = ayuGramPushPublicKey() ?? "—"
                     let text = registered
-                        ? "Подписка отправлена на релей.\nАдрес, который получил Telegram:\n\(endpoint)\nВ журнале сервера должна появиться строка registered."
+                        ? "Подписка отправлена на релей.\nАдрес: \(endpoint)\nКлюч: \(key)\nСверь ключ со строкой registered в журнале сервера — там должно быть MATCH."
                         : "Не удалось зарегистрировать подписку. Проверь адрес релея и что сервер отвечает на /health."
                     let result = UIAlertController(title: "Push через Bark", message: text, preferredStyle: .alert)
                     result.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))

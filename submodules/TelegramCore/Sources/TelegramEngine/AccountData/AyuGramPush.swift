@@ -130,7 +130,22 @@ private func ayuGramBase64URL(_ data: Data) -> String {
         .replacingOccurrences(of: "=", with: "")
 }
 
+/// The subscription file lives in Application Support. Keychain is unreliable for an unsigned
+/// build: without the keychain-access-groups entitlement every read fails with -34018, the app
+/// generates a fresh key pair, and Telegram keeps pushing to the token it registered earlier.
+private func ayuGramSubscriptionFileURL() -> URL? {
+    guard let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        return nil
+    }
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory.appendingPathComponent("ayugram-push-subscription.json")
+}
+
 private func ayuGramLoadSubscription() -> AyuGramPushSubscription? {
+    if let url = ayuGramSubscriptionFileURL(), let data = try? Data(contentsOf: url),
+       let subscription = try? JSONDecoder().decode(AyuGramPushSubscription.self, from: data) {
+        return subscription
+    }
     guard let data = AyuGramPushKeychain.load(account: "subscription") else {
         return nil
     }
@@ -141,7 +156,20 @@ private func ayuGramSaveSubscription(_ subscription: AyuGramPushSubscription) {
     guard let data = try? JSONEncoder().encode(subscription) else {
         return
     }
+    if let url = ayuGramSubscriptionFileURL() {
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
     AyuGramPushKeychain.store(data, account: "subscription")
+}
+
+/// The public key this device handed to Telegram, so it can be compared with what the relay derives
+/// from the private key it was given.
+public func ayuGramPushPublicKey() -> String? {
+    guard let subscription = ayuGramLoadSubscription() else {
+        return nil
+    }
+    let key = (try? P256.KeyAgreement.PrivateKey(rawRepresentation: subscription.privateKey)) ?? P256.KeyAgreement.PrivateKey()
+    return ayuGramBase64URL(key.publicKey.x963Representation)
 }
 
 /// Creates the key pair and the subscription id, or reuses the stored one.
@@ -199,10 +227,12 @@ private func ayuGramUploadRegistration(_ subscription: AyuGramPushSubscription, 
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 15.0
+        let key = (try? P256.KeyAgreement.PrivateKey(rawRepresentation: subscription.privateKey)) ?? P256.KeyAgreement.PrivateKey()
         let payload: [String: String] = [
             "id": subscription.id,
             "privateKey": ayuGramBase64URL(subscription.privateKey),
             "auth": ayuGramBase64URL(subscription.auth),
+            "publicKey": ayuGramBase64URL(key.publicKey.x963Representation),
             "barkKey": barkKey
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: payload)
