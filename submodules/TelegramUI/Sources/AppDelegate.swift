@@ -1534,7 +1534,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     updateSGWebSettingsInteractivelly(context: context.context)
                     // Push: the relay subscription has to exist even if the settings row was
                     // never opened, so it is registered on every launch.
-                    let _ = ayuGramEnablePushFromSettings(account: context.context).startStandalone()
+                    let _ = ayuGramEnablePushFromSettings(account: context.context.account).startStandalone()
                     let _ = (context.context.sharedContext.presentationData.start(next: { presentationData in
                         SGLocalizationManager.shared.downloadLocale(presentationData.strings.baseLanguageCode)
                     }))
