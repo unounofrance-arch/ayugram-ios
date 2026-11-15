@@ -871,7 +871,7 @@ public final class TabBarComponent: Component {
             let innerInset: CGFloat = 4.0
             let isSystemLayout = component.axis == .horizontal && !component.isCompact && component.usesSystemLayout
             var availableSize = CGSize(width: isSystemLayout ? availableSize.width : min(500.0, availableSize.width), height: availableSize.height)
-            if !isSystemLayout && !(component.search?.isActive ?? false) { 
+            if !isSystemLayout && !(SGSimpleSettings.shared.wideTabBar || component.search?.isActive ?? false) { 
                 let widthReducer: CGFloat
 
                 switch component.items.count {
