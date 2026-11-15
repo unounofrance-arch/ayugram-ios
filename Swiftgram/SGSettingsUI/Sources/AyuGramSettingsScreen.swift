@@ -28,7 +28,7 @@ private enum AyuToggleKey: Equatable {
 }
 
 private enum AyuLink: Equatable {
-    case history, appearance, silentSending, sessionLog, pushKey
+    case history, appearance, silentSending, sessionLog
 }
 
 private enum AyuTint {
@@ -211,12 +211,6 @@ private func ayuRows(_ data: PresentationData, privacy: AyuGramPrivacySettings, 
     }
     section(.client, header: s("Ayu.ClientSection"), footer: s("Ayu.LocalOnly"), rows: clientRows)
 
-    // Push is set up on the device: the relay address and the Bark key are entered here, not
-    // baked into the build.
-    section(.push, header: "Уведомления", footer: "Ключ Bark хранится в Keychain. Текст уведомлений проходит через твой сервер и сервис Bark.", rows: [
-        .link(740, .pushKey, "bell.badge.fill", .red, "Push через Bark", label: ayuGramBarkKey() != nil ? "настроено" : "не задано")
-    ])
-
     section(.support, header: s("Ayu.SupportSection"), rows: [
         .link(730, .sessionLog, "doc.text.fill", .gray, s("Ayu.SessionLog"))
     ])
@@ -287,37 +281,6 @@ public func ayuGramSettingsScreen(context: AccountContext) -> ViewController {
                 activity.popoverPresentationController?.sourceRect = CGRect(origin: CGPoint(x: view.bounds.midX, y: view.bounds.midY), size: CGSize(width: 1.0, height: 1.0))
             }
             window.presentNative(activity)
-        case .pushKey:
-            let data = context.sharedContext.currentPresentationData.with { $0 }
-            let alert = UIAlertController(title: "Push через Bark", message: "Адрес твоего релея и ключ устройства из приложения Bark.", preferredStyle: .alert)
-            alert.addTextField { field in
-                field.placeholder = "https://push.example.com"
-                field.text = AyuGramPushConfig.baseURL
-                field.keyboardType = .URL
-                field.autocapitalizationType = .none
-                field.autocorrectionType = .no
-            }
-            alert.addTextField { field in
-                field.placeholder = "Ключ Bark"
-                field.text = ayuGramBarkKey() ?? ""
-                field.autocapitalizationType = .none
-                field.autocorrectionType = .no
-            }
-            alert.addAction(UIAlertAction(title: data.strings.Common_Cancel, style: .cancel, handler: nil))
-            alert.addAction(UIAlertAction(title: "OK", style: .default, handler: { [weak alert] _ in
-                AyuGramPushConfig.baseURL = alert?.textFields?.first?.text ?? ""
-                ayuGramSetBarkKey(alert?.textFields?.last?.text)
-                let _ = (ayuGramEnablePushFromSettings(account: context.account)
-                |> deliverOnMainQueue).startStandalone(next: { registered in
-                    let text = registered
-                        ? "Подписка отправлена на релей. Проверь журнал сервера: должна появиться строка registered."
-                        : "Не удалось зарегистрировать подписку. Проверь адрес релея и что сервер отвечает на /health."
-                    let result = UIAlertController(title: "Push через Bark", message: text, preferredStyle: .alert)
-                    result.addAction(UIAlertAction(title: "OK", style: .default, handler: nil))
-                    context.sharedContext.mainWindow?.presentNative(result)
-                })
-            }))
-            context.sharedContext.mainWindow?.presentNative(alert)
         case .silentSending:
             let data = context.sharedContext.currentPresentationData.with { $0 }
             let locale = data.strings.baseLanguageCode
