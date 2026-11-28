@@ -296,3 +296,21 @@ Re-apply these after upgrading; `git diff 55b3934a98 -- third-party/quickjs-ng/q
     - Pinned by `tests/quickjs_host_test.c`, `test_dumps_never_follow_ndebug`: in the suite's default build (no
       `NDEBUG`) `JS_SetDumpFlags(rt, ~0)` keeps nothing and `JS_GetDumpFlags` answers 0, which is what both do with the
       dumps compiled out. Before the change it answered the 24 bits of the flags field (the RED run).
+
+## Security fixes from TelegramMessenger/quickjs (2026-11-10, master b526a817)
+
+The engine was pinned before Telegram's 10 November engine release, so the six fixes of that
+release were missing. They are applied to `quickjs/quickjs.c` here, unmodified; their JS
+regression files live in the upstream repository (`tests/`) and are not vendored.
+
+| Upstream commit | What it closes |
+|---|---|
+| `ca3594dae5` | `await using` in a `for` head outside an async function emitted `OP_await` into a normal frame, whose exit skips `close_var_refs`: closures kept references into an alloca'd frame (use-after-return from a widget's script). Now a SyntaxError, and every suspending opcode throws `InternalError` in a `JS_FUNC_NORMAL` frame. |
+| `8f0d3b6193` | Out-of-bounds read in mapped arguments with too many captured variables |
+| `3e236cb0ac` | Out-of-bounds read in direct `eval` with too many closure variables |
+| `45c5b9b734` | `abort()` in `reset_weak_ref()` with a `WeakRef` as a `WeakMap` value |
+| `3ad65ada33` | Use-after-free in `Map.prototype.clear()` / `Set.prototype.clear()` with iterator values |
+| `7ca4ac52a8` | Use-after-free in the record walk of the same clear path |
+
+Re-check after any engine upgrade: `patch -p1 --dry-run -d quickjs -i <commit>.patch` must fail
+(already applied) rather than succeed.
