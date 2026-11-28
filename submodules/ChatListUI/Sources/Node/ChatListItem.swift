@@ -1981,8 +1981,8 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
             storyState = groupReference.storyState
         }
         // MARK: Swiftgram
-        let sgCompactChatList = SGSimpleSettings.shared.compactChatList
-        let sgCompactMessagePreview = SGCompactMessagePreviewLayout.isEnabled()
+        let sgCompactChatList = SGSimpleSettings.shared.compactChatList && !item.interaction.isSideListMode
+        let sgCompactMessagePreview = SGCompactMessagePreviewLayout.isEnabled() && !item.interaction.isSideListMode
         let sgAvatarScaleDivisor: CGFloat = SGCompactMessagePreviewLayout.avatarScaleDivisor(compactChatList: sgCompactChatList, compactMessagePreview: sgCompactMessagePreview)
         var peer: EnginePeer?
         var displayAsMessage = false
@@ -2461,8 +2461,8 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
         
         
         // MARK: Swiftgram
-        let sgCompactChatList = SGSimpleSettings.shared.compactChatList
-        let sgCompactMessagePreview = SGCompactMessagePreviewLayout.isEnabled()
+        let sgCompactChatList = SGSimpleSettings.shared.compactChatList && !item.interaction.isSideListMode
+        let sgCompactMessagePreview = SGCompactMessagePreviewLayout.isEnabled() && !item.interaction.isSideListMode
         let sgAvatarScaleDivisor: CGFloat = SGCompactMessagePreviewLayout.avatarScaleDivisor(compactChatList: sgCompactChatList, compactMessagePreview: sgCompactMessagePreview)
         
         return { [weak self] item, params, first, last, firstWithHeader, nextIsPinned, nextHasActiveRevealControls in
@@ -2873,7 +2873,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
             }
             
             var communitySource: (peer: EnginePeer, title: String, placement: ChatListCommunitySourcePlacement)?
-            if case let .peer(peerData) = item.content, let message = messages.last, let source = chatListCommunitySource(chatPeer: peerData.peer, message: message, hasTags: !itemTags.isEmpty) {
+            if case let .peer(peerData) = item.content, let message = messages.last, let source = chatListCommunitySource(chatPeer: peerData.peer, message: message, hasTags: !itemTags.isEmpty || sgCompactChatList || sgCompactMessagePreview) {
                 let sourceTitle = source.peer.displayTitle(strings: item.presentationData.strings, displayOrder: item.presentationData.nameDisplayOrder)
                 if !sourceTitle.isEmpty {
                     communitySource = (source.peer, sourceTitle, source.placement)
