@@ -1,12 +1,14 @@
+// MARK: Swiftgram
 import SGAPIToken
 import SGAPIWebSettings
-import SGSimpleSettings
+//
 import Foundation
 import UIKit
 import Display
 import AsyncDisplayKit
 import SwiftSignalKit
 import TelegramCore
+import SGSimpleSettings
 import TelegramPresentationData
 import TelegramUIPreferences
 import AccountContext
@@ -84,7 +86,7 @@ public final class ChatListNodeInteraction {
     }
     
     let activateSearch: () -> Void
-    let openSGAnnouncement: (String, String, Bool, Bool) -> Void
+    let openSGAnnouncement: (String, String, Bool, Bool) -> Void // MARK: Swiftgram
     let peerSelected: (EnginePeer, EnginePeer?, Int64?, ChatListNodeEntryPromoInfo?, Bool) -> Void
     let disabledPeerSelected: (EnginePeer, Int64?, ChatListDisabledPeerReason) -> Void
     let togglePeerSelected: (EnginePeer, Int64?) -> Void
@@ -151,8 +153,7 @@ public final class ChatListNodeInteraction {
         animationCache: AnimationCache,
         animationRenderer: MultiAnimationRenderer,
         activateSearch: @escaping () -> Void,
-        // MARK: Swiftgram
-        openSGAnnouncement: @escaping (String, String, Bool, Bool) -> Void = { _, _, _, _ in },
+        openSGAnnouncement: @escaping (String, String, Bool, Bool) -> Void = { _, _, _, _ in }, // MARK: Swiftgram
         peerSelected: @escaping (EnginePeer, EnginePeer?, Int64?, ChatListNodeEntryPromoInfo?, Bool) -> Void,
         disabledPeerSelected: @escaping (EnginePeer, Int64?, ChatListDisabledPeerReason) -> Void,
         togglePeerSelected: @escaping (EnginePeer, Int64?) -> Void,
@@ -201,7 +202,7 @@ public final class ChatListNodeInteraction {
         openUrl: @escaping (String) -> Void
     ) {
         self.activateSearch = activateSearch
-        self.openSGAnnouncement = openSGAnnouncement
+        self.openSGAnnouncement = openSGAnnouncement // MARK: Swiftgram
         self.peerSelected = peerSelected
         self.disabledPeerSelected = disabledPeerSelected
         self.togglePeerSelected = togglePeerSelected
@@ -1429,7 +1430,8 @@ public final class ChatListNode: ListViewImpl {
     public var startedScrollingAtUpperBound: Bool = false
     
     // MARK: Swiftgram
-    public var getNavigationController: (()-> NavigationController?)?
+    public var getNavigationController: (() -> NavigationController?)?
+    //
     
     private let autoSetReady: Bool
     
@@ -1437,9 +1439,9 @@ public final class ChatListNode: ListViewImpl {
     
     public var synchronousDrawingWhenNotAnimated: Bool = false
     
-    public init(getNavigationController: (() -> NavigationController?)? = nil, context: AccountContext, location: ChatListControllerLocation, chatListFilter: ChatListFilter? = nil, previewing: Bool, fillPreloadItems: Bool, mode: ChatListNodeMode, isPeerEnabled: ((EnginePeer) -> Bool)? = nil, theme: PresentationTheme, fontSize: PresentationFontSize, strings: PresentationStrings, dateTimeFormat: PresentationDateTimeFormat, nameSortOrder: PresentationPersonNameOrder, nameDisplayOrder: PresentationPersonNameOrder, animationCache: AnimationCache, animationRenderer: MultiAnimationRenderer, disableAnimations: Bool, isInlineMode: Bool, isSideList: Bool = false, autoSetReady: Bool, isMainTab: Bool?) {
+    public init(context: AccountContext, location: ChatListControllerLocation, chatListFilter: ChatListFilter? = nil, previewing: Bool, fillPreloadItems: Bool, mode: ChatListNodeMode, isPeerEnabled: ((EnginePeer) -> Bool)? = nil, theme: PresentationTheme, fontSize: PresentationFontSize, strings: PresentationStrings, dateTimeFormat: PresentationDateTimeFormat, nameSortOrder: PresentationPersonNameOrder, nameDisplayOrder: PresentationPersonNameOrder, animationCache: AnimationCache, animationRenderer: MultiAnimationRenderer, /* MARK: Swiftgram */ getNavigationController: (() -> NavigationController?)? = nil, /* MARK: Swiftgram */ disableAnimations: Bool, isInlineMode: Bool, isSideList: Bool = false, autoSetReady: Bool, isMainTab: Bool?) {
         self.context = context
-        self.getNavigationController = getNavigationController
+        self.getNavigationController = getNavigationController // MARK: Swiftgram
         self.location = location
         self.isSideList = isSideList
         self.chatListFilter = chatListFilter
@@ -1482,7 +1484,7 @@ public final class ChatListNode: ListViewImpl {
             if let strongSelf = self, let activateSearch = strongSelf.activateSearch {
                 activateSearch()
             }
-        }, openSGAnnouncement: { [weak self] announcementId, url, needAuth, permanent in
+        }, /* MARK: Swiftgram */ openSGAnnouncement: { [weak self] announcementId, url, needAuth, permanent in
             if let strongSelf = self {
                 if needAuth {
                     let _ = (getSGSettingsURL(context: strongSelf.context, url: url)
@@ -1507,7 +1509,7 @@ public final class ChatListNode: ListViewImpl {
                     }
                 }
             }
-        }, peerSelected: { [weak self] peer, _, threadId, promoInfo, _ in
+        }, /* MARK: Swiftgram */ peerSelected: { [weak self] peer, _, threadId, promoInfo, _ in
             if let strongSelf = self, let peerSelected = strongSelf.peerSelected {
                 peerSelected(peer, threadId, true, true, promoInfo)
             }
@@ -1661,6 +1663,7 @@ public final class ChatListNode: ListViewImpl {
                             case .done:
                                 break
                             case let .limitExceeded(count, limit):
+                                // AyuGram raises the pin limit to 30; the dialog names the real number.
                                 if case .group(.root) = location, limit > 10 {
                                     let strings = context.sharedContext.currentPresentationData.with { $0 }.strings
                                     strongSelf.presentAlert?(strings.DialogList_PinLimitError(String(limit)).string)
