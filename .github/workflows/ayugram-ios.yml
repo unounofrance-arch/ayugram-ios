@@ -98,10 +98,11 @@ jobs:
           xcrun simctl shutdown all 2>/dev/null
           xcrun simctl delete all 2>/dev/null
           xcrun simctl runtime delete all 2>/dev/null
-          sudo rm -rf ~/Library/Android /usr/local/share/dotnet ~/.dotnet ~/Library/Developer/CoreSimulator/Caches &
-          wait
+          # Paths that the image may not have: a non-zero rm must not fail the job.
+          sudo rm -rf ~/Library/Android /usr/local/share/dotnet ~/.dotnet ~/Library/Developer/CoreSimulator/Caches || true
+          wait || true
           df -h /
-          sysctl -n hw.memsize hw.ncpu
+          sysctl -n hw.memsize hw.ncpu || true
 
       # Xcode 26 and later ship the Metal compiler as a separate download; the shaders need it.
       - name: Install the Metal toolchain
