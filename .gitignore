@@ -94,3 +94,6 @@ submodules/TelegramApi/ObjC/SwiftPMGenerated/
 submodules/TelegramApi/Tests/SwiftPMGenerated/
 /Telegram.app/
 build/accessibility/
+
+# ci/quickjs_check.sh builds here
+.quickjs-check/

@@ -60,6 +60,11 @@ jobs:
       - name: Check CI helpers
         run: python -m unittest discover -s ci/tests -p 'test_*.py' -v
 
+      # Compiles the vendored QuickJS engine and its security regressions: seconds, versus an hour
+      # to find the same break inside the iOS build.
+      - name: Check the QuickJS engine security fixes
+        run: sh ci/quickjs_check.sh
+
       - name: Select the Xcode pinned in versions.json
         run: |
           set -euo pipefail
