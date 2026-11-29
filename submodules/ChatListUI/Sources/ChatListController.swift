@@ -7198,7 +7198,7 @@ private final class ChatListLocationContext {
         case .chatList:
             if !hideNetworkActivityStatus {
                 self.titleDisposable = combineLatest(queue: .mainQueue(),
-                    hideStoriesSignal, // MARK: Swiftgram
+                    hideStoriesAndGhostSignal, // MARK: Swiftgram
                     networkState,
                     hasProxy,
                     passcode,
@@ -7207,13 +7207,14 @@ private final class ChatListLocationContext {
                     peerStatus,
                     parentController.updatedPresentationData.1,
                     storyPostingAvailable
-                ).startStrict(next: { [weak self] hideStories, /* MARK: Swiftgram */ networkState, proxy, passcode, stateAndFilterId, isReorderingTabs, peerStatus, presentationData, storyPostingAvailable in
+                ).startStrict(next: { [weak self] hideStoriesAndGhost, /* MARK: Swiftgram */ networkState, proxy, passcode, stateAndFilterId, isReorderingTabs, peerStatus, presentationData, storyPostingAvailable in
                     guard let self else {
                         return
                     }
                     
                     self.updateChatList(
-                        hideStories: hideStories, // MARK: Swiftgram
+                        hideStories: hideStoriesAndGhost.0, // MARK: Swiftgram
+                        ghostMode: hideStoriesAndGhost.1, // MARK: Swiftgram
                         networkState: networkState,
                         proxy: proxy,
                         passcode: passcode,
@@ -7486,6 +7487,7 @@ private final class ChatListLocationContext {
     
     private func updateChatList(
         hideStories: Bool, // MARK: Swiftgram
+        ghostMode: Bool, // MARK: Swiftgram
         networkState: AccountNetworkState,
         proxy: (Bool, Bool),
         passcode: (Bool, Bool),
