@@ -1,5 +1,5 @@
 {
-  "telegram_version": "13.2",
-  "telegram_sha": "24638bc69bd083981b178dd1e7f921eebbf7fc46",
+  "telegram_version": "13.2.1",
+  "telegram_sha": "b460f1d8948e725331b34981cc2a563aeeae97fd",
   "inbox_pr": 2
 }

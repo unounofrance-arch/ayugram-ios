@@ -5,7 +5,7 @@
 багом документации.
 
 База: `Swiftgram/Telegram-iOS@cf8b23beaaac4126a396337ac2d5be13f9f76b66` (GPL-2.0), ветка
-`main` в `AlphaWolf458/ayugram-ios`.
+`main` в `unounofrance-arch/ayugram-ios`.
 
 ## 1. Идентичность для Telegram
 

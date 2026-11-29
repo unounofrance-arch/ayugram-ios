@@ -27,7 +27,7 @@ Telegram умеет доставлять уведомления на произ�
 ШАГ 2. Развернуть сервис
   mkdir -p /opt/ayugram-push && cd /opt/ayugram-push
   curl -fsSL -o server.js \
-    https://raw.githubusercontent.com/AlphaWolf458/ayugram-ios/main/push-server/server.js
+    https://raw.githubusercontent.com/unounofrance-arch/ayugram-ios/main/push-server/server.js
   # проверить целостность — sha256 должен совпасть:
   echo "375c545d21118cfb813d433e75a2794892026df15110e0769d81fd263054d808  server.js" | sha256sum -c -
   node --check server.js
