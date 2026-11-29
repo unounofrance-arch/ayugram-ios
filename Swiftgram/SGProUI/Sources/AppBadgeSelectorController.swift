@@ -3,7 +3,6 @@ import SwiftUI
 import SGSwiftUI
 import SGStrings
 import SGSimpleSettings
-import LegacyUI
 import Display
 import TelegramPresentationData
 import AccountContext
@@ -13,6 +12,26 @@ struct AppBadge: Identifiable, Hashable {
     let id: UUID = .init()
     let displayName: String
     let assetName: String
+}
+
+func getAvailableAppBadges() -> [AppBadge] {
+    var appBadges: [AppBadge] = [
+        .init(displayName: "Default", assetName: "Components/AppBadge"),
+        .init(displayName: "Sky", assetName: "SkyAppBadge"),
+        .init(displayName: "Night", assetName: "NightAppBadge"),
+        .init(displayName: "Titanium", assetName: "TitaniumAppBadge"),
+        .init(displayName: "Pro", assetName: "ProAppBadge"),
+        .init(displayName: "Day", assetName: "DayAppBadge"),
+    ]
+
+    if SGSimpleSettings.shared.duckyAppIconAvailable {
+        appBadges.append(.init(displayName: "Ducky", assetName: "DuckyAppBadge"))
+    }
+    appBadges += [
+        .init(displayName: "Sparkling", assetName: "SparklingAppBadge"),
+    ]
+
+    return appBadges
 }
 
 private func appBadges(_ styles: [(name: String, title: String)]) -> [AppBadge] {
@@ -27,20 +46,14 @@ func getSwiftgramAppBadges() -> [AppBadge] {
     return appBadges(swiftgramAppBadgeStyles)
 }
 
-func getAvailableAppBadges() -> [AppBadge] {
-    return getAyuGramAppBadges() + getSwiftgramAppBadges()
-}
-    
-@available(iOS 14.0, *)
 struct AppBadgeSettingsView: View {
-    weak var wrapperController: LegacyController?
     let context: AccountContext
     
-    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.sgTheme) private var theme
     @Environment(\.lang) var lang: String
     
     @State var selectedBadge: AppBadge
-    let availableAppBadges: [AppBadge] = getAvailableAppBadges()
+    let availableAppBadges: [AppBadge] = getAyuGramAppBadges() + getSwiftgramAppBadges()
 
     private enum Layout {
         static let cardCorner: CGFloat = 12
@@ -53,8 +66,7 @@ struct AppBadgeSettingsView: View {
         Array(repeating: GridItem(.flexible(), spacing: Layout.columnSpacing), count: 2)
     }
     
-    init(wrapperController: LegacyController?, context: AccountContext) {
-        self.wrapperController = wrapperController
+    init(context: AccountContext) {
         self.context = context
         
         for badge in self.availableAppBadges {
@@ -83,7 +95,8 @@ struct AppBadgeSettingsView: View {
             badgeSection(title: "Swiftgram", badges: getSwiftgramAppBadges())
                 .padding(.bottom, 24)
         }
-        .background(Color(colorScheme == .light ? .secondarySystemBackground : .systemBackground).ignoresSafeArea())
+        .background(theme.backgroundColor.ignoresSafeArea())
+        .sgNavigationTitle("AppBadge.Title".i18n(lang))
     }
 
     @ViewBuilder
@@ -93,6 +106,7 @@ struct AppBadgeSettingsView: View {
                 .font(.footnote)
                 .foregroundColor(.secondary)
                 .padding(.horizontal, Layout.horizontalPadding + 4)
+
             LazyVGrid(columns: columns, alignment: .center, spacing: Layout.columnSpacing) {
                 ForEach(badges) { badge in
                     Button {
@@ -110,11 +124,11 @@ struct AppBadgeSettingsView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(Color(colorScheme == .dark ? .secondarySystemBackground : .systemBackground))
+                        .background(theme.secondaryBackgroundColor)
                         .cornerRadius(Layout.cardCorner)
                         .overlay(
                             RoundedRectangle(cornerRadius: Layout.cardCorner)
-                                .stroke(selectedBadge.assetName == badge.assetName ? Color.accentColor : Color.clear, lineWidth: 2)
+                                .stroke(selectedBadge == badge ? Color.accentColor : Color.clear, lineWidth: 2)
                         )
                     }
                     .buttonStyle(.plain)
@@ -124,33 +138,15 @@ struct AppBadgeSettingsView: View {
         }
         .padding(.top, 24)
     }
-    
 }
 
-@available(iOS 14.0, *)
 public func sgAppBadgeSettingsController(context: AccountContext, presentationData: PresentationData? = nil) -> ViewController {
-    let theme = presentationData?.theme ?? (UITraitCollection.current.userInterfaceStyle == .dark ? defaultDarkColorPresentationTheme : defaultPresentationTheme)
-    let strings = presentationData?.strings ?? defaultPresentationStrings
-
-    let legacyController = LegacySwiftUIController(
-        presentation: .navigation,
-        theme: theme,
-        strings: strings
-    )
-
-    legacyController.statusBar.statusBarStyle = theme.rootController
-        .statusBarStyle.style
-    legacyController.title = "AppBadge.Title".i18n(strings.baseLanguageCode)
-    
-    let swiftUIView = SGSwiftUIView<AppBadgeSettingsView>(
-        legacyController: legacyController,
-        manageSafeArea: true,
-        content: {
-            AppBadgeSettingsView(wrapperController: legacyController, context: context)
-        }
-    )
-    let controller = UIHostingController(rootView: swiftUIView, ignoreSafeArea: true)
-    legacyController.bind(controller: controller)
-
-    return legacyController
+    let presentationData = presentationData ?? context.sharedContext.currentPresentationData.with { $0 }
+    return SGSwiftUIController(
+        title: "AppBadge.Title".i18n(presentationData.strings.baseLanguageCode),
+        presentationData: presentationData,
+        presentationDataSignal: context.sharedContext.presentationData
+    ) {
+        AppBadgeSettingsView(context: context)
+    }
 }

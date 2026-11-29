@@ -80,6 +80,9 @@ def references(name: str, origin: str, kind: str = "prop") -> list[str]:
         pattern = rf"(?<![A-Za-z0-9_.]){name}\s*\("
     else:
         pattern = rf"\.{name}\b"
+    # A property name is not unique either: `view.safeAreaInsets` is UIKit's, not the member this
+    # module just lost. Only a hit whose receiver is the object itself counts.
+    own_receivers = {"self", "strongSelf", "weakSelf", "unownedSelf", "that", "controller", "component"}
     hits: list[str] = []
     for path in ROOT.rglob("*.swift"):
         rel = str(path.relative_to(ROOT)).replace("\\", "/")
@@ -102,9 +105,34 @@ def references(name: str, origin: str, kind: str = "prop") -> list[str]:
                 # A declaration of the same name is fine; a use is not.
                 if re.match(rf"\s*(?:case|func|let|var|public|private|internal)\s+{name}\b", stripped):
                     continue
+                if kind == "prop":
+                    receiver = re.search(rf"([A-Za-z_]\w*)?\.{re.escape(name)}\b", stripped)
+                    if receiver and (receiver.group(1) or "") not in own_receivers:
+                        continue
                 hits.append(f"{rel}:{number}: {stripped[:100]}")
                 break
     return hits
+
+
+def declared_names(scope: str) -> set[str]:
+    """Every name still declared in the module's sources, so an overload that only changed
+    signature (or a property that moved to another file) is not read as removed."""
+    names: set[str] = set()
+    for path in ROOT.rglob("*.swift"):
+        rel = str(path.relative_to(ROOT)).replace("\\", "/")
+        if scope and not rel.startswith(scope + "/"):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            if line.lstrip().startswith("//"):
+                continue
+            m = DECL.match(line)
+            if m:
+                names.add(next(g for g in m.groups() if g))
+    return names
 
 
 def main() -> int:
@@ -116,6 +144,9 @@ def main() -> int:
 
     problems = 0
     for name, (origin, kind) in sorted(removed.items()):
+        scope = module_root(origin)
+        if name in declared_names(scope):
+            continue
         hits = references(name, origin, kind)
         if not hits:
             continue

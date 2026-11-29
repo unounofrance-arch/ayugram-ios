@@ -243,4 +243,3 @@ submodules/TranslateUI/Sources/ChatTranslation.swift
 submodules/UndoUI/Sources/UndoOverlayControllerNode.swift
 submodules/WallpaperBackgroundNode/Sources/WallpaperBackgroundNode.swift
 submodules/WallpaperResources/Sources/WallpaperResources.swift
-submodules/WatchBridge/Sources/WatchRequestHandlers.swift

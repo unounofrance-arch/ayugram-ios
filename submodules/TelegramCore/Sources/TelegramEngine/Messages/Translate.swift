@@ -1,6 +1,3 @@
-import SGGTranslate
-import SGTranslationLangFix
-
 import Foundation
 import Postbox
 import SwiftSignalKit
@@ -32,6 +29,19 @@ public enum TranslationTone: String {
     case formal
 }
 
+// MARK: Swiftgram
+public func normalizeTranslationLanguage(_ code: String) -> String {
+    var code = code
+    if code.contains("-") {
+        code = code.components(separatedBy: "-").first ?? code
+    }
+    if code == "nb" {
+        code = "no"
+    }
+    return code
+}
+//
+
 func _internal_translate(network: Network, text: String, toLang: String, entities: [MessageTextEntity] = [], tone: TranslationTone = .neutral, peer: Api.InputPeer? = nil, messageId: Int32? = nil) -> Signal<(String, [MessageTextEntity])?, TranslationError> {
     var flags: Int32 = 0
 
@@ -48,7 +58,7 @@ func _internal_translate(network: Network, text: String, toLang: String, entitie
         apiText = [.textWithEntities(.init(text: text, entities: apiEntitiesFromMessageTextEntities(entities, associatedPeers: SimpleDictionary())))]
     }
 
-    return network.request(Api.functions.messages.translateText(flags: flags, peer: peer, id: messageId.flatMap { [$0] }, text: apiText, toLang: sgTranslationLangFix(toLang), tone: tone.rawValue))
+    return network.request(Api.functions.messages.translateText(flags: flags, peer: peer, id: messageId.flatMap { [$0] }, text: apiText, toLang: normalizeTranslationLanguage(toLang), tone: tone.rawValue)) // MARK: Swiftgram
     |> mapError { error -> TranslationError in
         if error.errorDescription.hasPrefix("FLOOD_WAIT") {
             return .limitExceeded
@@ -349,7 +359,9 @@ private func _internal_translateMessagesByPeerId(account: Account, peerId: Engin
         if id.isEmpty {
             msgs = .single(nil)
         } else {
-            if enableLocalIfPossible, let engineExperimentalInternalTranslationService, let fromLang {
+            // MARK: Swiftgram
+            if enableLocalIfPossible, let engineExperimentalInternalTranslationService {
+            //
                 msgs = account.postbox.transaction { transaction -> [MessageId: String] in
                     var texts: [MessageId: String] = [:]
                     for messageId in plainMessageIds {
@@ -365,27 +377,26 @@ private func _internal_translateMessagesByPeerId(account: Account, peerId: Engin
                     for (id, text) in messageTexts {
                         mappedTexts[AnyHashable(id)] = text
                     }
-                    return engineExperimentalInternalTranslationService.translate(texts: mappedTexts, fromLang: fromLang, toLang: toLang)
+                    return engineExperimentalInternalTranslationService.translate(texts: mappedTexts, fromLang: fromLang ?? "", toLang: toLang) // MARK: Swiftgram
                     |> castError(TranslationError.self)
                     |> mapToSignal { resultTexts -> Signal<Api.messages.TranslatedText?, TranslationError> in
-                        guard let resultTexts else {
+                        // MARK: Swiftgram
+                        guard let resultTexts, resultTexts.count == messageTexts.count else {
                             return .fail(.generic)
                         }
                         var result: [Api.TextWithEntities] = []
                         for messageId in plainMessageIds {
-                            if let text = resultTexts[AnyHashable(messageId)] {
-                                result.append(.textWithEntities(.init(text: text, entities: [])))
-                            } else if let text = messageTexts[messageId] {
-                                result.append(.textWithEntities(.init(text: text, entities: [])))
-                            } else {
-                                result.append(.textWithEntities(.init(text: "", entities: [])))
+                            guard let text = resultTexts[AnyHashable(messageId)], !text.isEmpty else {
+                                return .fail(.generic)
                             }
+                            result.append(.textWithEntities(.init(text: text, entities: [])))
                         }
+                        //
                         return .single(.translateResult(.init(result: result)))
                     }
                 }
             } else {
-                msgs = account.network.request(Api.functions.messages.translateText(flags: flags, peer: inputPeer, id: id, text: nil, toLang: sgTranslationLangFix(toLang), tone: tone != .neutral ? tone.rawValue : nil))
+                msgs = account.network.request(Api.functions.messages.translateText(flags: flags, peer: inputPeer, id: id, text: nil, toLang: normalizeTranslationLanguage(toLang), tone: tone != .neutral ? tone.rawValue : nil)) // MARK: Swiftgram
                 |> map(Optional.init)
                 |> mapError { error -> TranslationError in
                     if error.errorDescription.hasPrefix("FLOOD_WAIT") {
@@ -483,42 +494,6 @@ private func _internal_translateMessagesByPeerId(account: Account, peerId: Engin
             |> castError(TranslationError.self)
         }
     }
-}
-
-func _internal_translateMessagesViaText(account: Account, messagesDict: [EngineMessage.Id: String], fromLang: String?, toLang: String, enableLocalIfPossible: Bool, generateEntitiesFunction: @escaping (String) -> [MessageTextEntity]) -> Signal<Never, TranslationError> {
-    var listOfSignals: [Signal<Void, TranslationError>] = []
-    for (messageId, text) in messagesDict {
-        listOfSignals.append(
-            //                _internal_translate(network: account.network, text: text, toLang: toLang)
-            //                |> mapToSignal { result -> Signal<Void, TranslationError> in
-            //                guard let translatedText = result else {
-            //                    return .complete()
-            //                }
-            gtranslate(text, toLang)
-            |> mapError { _ -> TranslationError in
-                return .generic
-            }
-            |> mapToSignal { translatedText -> Signal<Void, TranslationError> in
-//                guard case let .result(translatedText) = result else {
-//                    return .complete()
-//                }
-                return account.postbox.transaction { transaction in
-                    transaction.updateMessage(messageId, update: { currentMessage in
-                        let updatedAttribute: TranslationMessageAttribute = TranslationMessageAttribute(text: translatedText, entities: generateEntitiesFunction(translatedText), toLang: toLang)
-                        let storeForwardInfo = currentMessage.forwardInfo.flatMap(StoreMessageForwardInfo.init)
-                        var attributes = currentMessage.attributes.filter { !($0 is TranslationMessageAttribute) }
-
-                        attributes.append(updatedAttribute)
-
-                        return .update(StoreMessage(id: currentMessage.id, customStableId: nil, globallyUniqueId: currentMessage.globallyUniqueId, groupingKey: currentMessage.groupingKey, threadId: currentMessage.threadId, timestamp: currentMessage.timestamp, flags: StoreMessageFlags(currentMessage.flags), tags: currentMessage.tags, globalTags: currentMessage.globalTags, localTags: currentMessage.localTags, forwardInfo: storeForwardInfo, authorId: currentMessage.author?.id, text: currentMessage.text, attributes: attributes, media: currentMessage.media))
-                    })
-                }
-                |> castError(TranslationError.self)
-//                |> castError(TranslateFetchError.self)
-            }
-        )
-    }
-    return combineLatest(listOfSignals) |> ignoreValues
 }
 
 func _internal_togglePeerMessagesTranslationHidden(account: Account, peerId: EnginePeer.Id, hidden: Bool) -> Signal<Never, NoError> {
