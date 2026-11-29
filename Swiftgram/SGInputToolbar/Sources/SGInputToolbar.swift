@@ -3,113 +3,104 @@ import Foundation
 
 
 // MARK: Swiftgram
-public enum SGInputToolbarAction {
-    case quote
-    case spoiler
-    case bold
-    case italic
-    case date
-    case monospace
-    case link
-    case underline
-    case strikethrough
-    case code
-    case newLine
-    case clearFormatting
-}
-
 public struct ChatToolbarView: View {
-    var onAction: (SGInputToolbarAction) -> Void
-    var showsDateAction: Bool
-    private let hasInputSelection: () -> Bool
-    @State private var actionGeneration = UUID()
+    var onQuote: () -> Void
+    var onSpoiler: () -> Void
+    var onBold: () -> Void
+    var onItalic: () -> Void
+    var onDate: (() -> Void)?
+    var onMonospace: () -> Void
+    var onLink: () -> Void
+    var onStrikethrough: () -> Void
+    var onUnderline: () -> Void
+    var onCode: () -> Void
+    
+    var onNewLine: () -> Void
     @Binding private var showNewLine: Bool
     
+    var onClearFormatting: () -> Void
+    
     public init(
-        showsDateAction: Bool = false,
+        onQuote: @escaping () -> Void,
+        onSpoiler: @escaping () -> Void,
+        onBold: @escaping () -> Void,
+        onItalic: @escaping () -> Void,
+        onDate: (() -> Void)? = nil,
+        onMonospace: @escaping () -> Void,
+        onLink: @escaping () -> Void,
+        onStrikethrough: @escaping () -> Void,
+        onUnderline: @escaping () -> Void,
+        onCode: @escaping () -> Void,
+        onNewLine: @escaping () -> Void,
         showNewLine: Binding<Bool>,
-        hasInputSelection: @escaping () -> Bool = { true },
-        onAction: @escaping (SGInputToolbarAction) -> Void
+        onClearFormatting: @escaping () -> Void
     ) {
-        self.onAction = onAction
-        self.hasInputSelection = hasInputSelection
-        self.showsDateAction = showsDateAction
+        self.onQuote = onQuote
+        self.onSpoiler = onSpoiler
+        self.onBold = onBold
+        self.onItalic = onItalic
+        self.onDate = onDate
+        self.onMonospace = onMonospace
+        self.onLink = onLink
+        self.onStrikethrough = onStrikethrough
+        self.onUnderline = onUnderline
+        self.onCode = onCode
+        self.onNewLine = onNewLine
         self._showNewLine = showNewLine
+        self.onClearFormatting = onClearFormatting
     }
     
     public func setShowNewLine(_ value: Bool) {
         self.showNewLine = value
     }
-
-    private func performAction(_ action: SGInputToolbarAction) {
-        let needsAutoSelection: Bool
-        switch action {
-        case .newLine, .clearFormatting:
-            needsAutoSelection = false
-        default:
-            needsAutoSelection = !self.hasInputSelection()
-        }
-        guard #available(iOS 26.0, *), needsAutoSelection else {
-            self.onAction(action)
-            return
-        }
-        // Auto-selecting text makes SwiftUI's glass button animation lag. Delay the action by
-        // 300 ms to let the animation settle smoothly before selection updates the input field.
-        // Read selection at tap time, not a cached SwiftUI value; existing selections stay immediate.
-        let generation = self.actionGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            guard self.actionGeneration == generation else { return }
-            self.onAction(action)
-        }
-    }
-
+    
     public var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 if showNewLine {
-                    Button(action: { self.performAction(.newLine) }) {
+                    Button(action: onNewLine) {
                         Image(systemName: "return")
                     }
                     .buttonStyle(ToolbarButtonStyle())
                 }
-                Button(action: { self.performAction(.clearFormatting) }) {
+                Button(action: onClearFormatting) {
                     Image(systemName: "pencil.slash")
                 }
                 .buttonStyle(ToolbarButtonStyle())
                 Spacer()
                 // Quote Button
-                Button(action: { self.performAction(.quote) }) {
+                Button(action: onQuote) {
                     Image(systemName: "text.quote")
                 }
                 .buttonStyle(ToolbarButtonStyle())
                 
                 // Spoiler Button
-                Button(action: { self.performAction(.spoiler) }) {
+                Button(action: onSpoiler) {
                     Image(systemName: "eye.slash")
                 }
                 .buttonStyle(ToolbarButtonStyle())
                 
                 // Bold Button
-                Button(action: { self.performAction(.bold) }) {
+                Button(action: onBold) {
                     Image(systemName: "bold")
                 }
                 .buttonStyle(ToolbarButtonStyle())
                 
                 // Italic Button
-                Button(action: { self.performAction(.italic) }) {
+                Button(action: onItalic) {
                     Image(systemName: "italic")
                 }
                 .buttonStyle(ToolbarButtonStyle())
 
-                if showsDateAction {
-                    Button(action: { self.performAction(.date) }) {
+                if let onDate {
+                    Button(action: onDate) {
                         Image(systemName: "calendar")
                     }
                     .buttonStyle(ToolbarButtonStyle())
                 }
                 
                 // Monospace Button
-                Button(action: { self.performAction(.monospace) }) {
+                Button(action: onMonospace) {
                     if #available(iOS 16.4, *) {
                         Text("M").monospaced()
                     } else {
@@ -119,56 +110,41 @@ public struct ChatToolbarView: View {
                 .buttonStyle(ToolbarButtonStyle())
                 
                 // Link Button
-                Button(action: { self.performAction(.link) }) {
+                Button(action: onLink) {
                     Image(systemName: "link")
                 }
                 .buttonStyle(ToolbarButtonStyle())
                 
                 // Underline Button
-                Button(action: { self.performAction(.underline) }) {
+                Button(action: onUnderline) {
                     Image(systemName: "underline")
                 }
                 .buttonStyle(ToolbarButtonStyle())
                 
                 
                 // Strikethrough Button
-                Button(action: { self.performAction(.strikethrough) }) {
+                Button(action: onStrikethrough) {
                     Image(systemName: "strikethrough")
                 }
                 .buttonStyle(ToolbarButtonStyle())
                 
                 
                 // Code Button
-                Button(action: { self.performAction(.code) }) {
+                Button(action: onCode) {
                     Image(systemName: "chevron.left.forwardslash.chevron.right")
                 }
                 .buttonStyle(ToolbarButtonStyle())
             }
-            .modifier(ToolbarGlassContainer())
             .padding(.horizontal, 8)
             .padding(.vertical, 8)
         }
-        .background(Color.clear)
-        .onDisappear { self.actionGeneration = UUID() }
+        .background(Color(UIColor.clear))
     }
 }
 
 
-private struct ToolbarGlassContainer: ViewModifier {
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            // Keep the circles separate while sharing one glass rendering container.
-            GlassEffectContainer(spacing: 0.0) {
-                content
-            }
-        } else {
-            content
-        }
-    }
-}
-
-// UIKit blur for light appearance
+// iOS 13–14 blur fallback
+@available(iOS 13.0, *)
 struct BlurView: UIViewRepresentable {
     let style: UIBlurEffect.Style
     func makeUIView(context: Context) -> UIVisualEffectView {
@@ -180,6 +156,7 @@ struct BlurView: UIViewRepresentable {
 }
 
 // Simple glass background (now supports round + adaptive brightness)
+@available(iOS 13.0, *)
 struct Glass: View {
     var cornerRadius: CGFloat?
     @Environment(\.colorScheme) private var colorScheme
@@ -188,16 +165,26 @@ struct Glass: View {
         let isDark = colorScheme == .dark
 
         Group {
-            if !isDark {
-                BlurView(style: .extraLight)
-                    .clipShape(Circle())
-            } else {
+            if #available(iOS 15.0, *) {
                 Circle()
                     .fill(.ultraThinMaterial)
                     .overlay(
                         Circle()
                             .fill(
-                                Color.white.opacity(0.02)
+                                Color.white.opacity(isDark ? 0.05 : 0.25)
+                            )
+                    )
+            } else {
+                Circle()
+                    .fill(Color.clear)
+                    .background(
+                        BlurView(style: .systemThinMaterial)
+                            .clipShape(Circle())
+                    )
+                    .overlay(
+                        Circle()
+                            .fill(
+                                Color.white.opacity(isDark ? 0.05 : 0.25)
                             )
                     )
             }
@@ -206,34 +193,26 @@ struct Glass: View {
             Circle()
                 .stroke(Color.white.opacity(0.25), lineWidth: 1)
         )
-        .shadow(color: Color.black.opacity(isDark ? 0.12 : 0.04), radius: 6, x: 0, y: 3)
+        .shadow(color: Color.black.opacity(0.12), radius: 6, x: 0, y: 3)
     }
 
 }
 
 // Button style
+@available(iOS 13.0, *)
 struct ToolbarButtonStyle: ButtonStyle {
     var size: CGFloat = 39
-    @Environment(\.isEnabled) private var isEnabled
 
-    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        if #available(iOS 26.0, *) {
-            configuration.label
-                .frame(width: size, height: size)
-                .contentShape(Circle())
-                .glassEffect(.regular.interactive(isEnabled), in: Circle())
-        } else {
-            configuration.label
-                .frame(width: size, height: size)
-                .contentShape(Circle())
-                .background(Glass())
-                .overlay(
-                    Circle()
-                        .fill(Color.black.opacity(configuration.isPressed ? 0.08 : 0))
-                )
-                .scaleEffect(configuration.isPressed ? 0.95 : 1)
-                .animation(nil, value: configuration.isPressed)
-        }
+        configuration.label
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+            .background(Glass())
+            .overlay(
+                Circle()
+                    .fill(Color.black.opacity(configuration.isPressed ? 0.08 : 0))
+            )
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .animation(nil, value: configuration.isPressed)
     }
 }
