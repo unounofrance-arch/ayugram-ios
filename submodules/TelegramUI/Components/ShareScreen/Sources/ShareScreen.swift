@@ -553,7 +553,6 @@ public final class ShareScreen: ViewControllerComponentContainer {
                 }, action: { _, dismiss in
                     dismiss(.default)
                     guard let self else { return }
-                    if sgHighQuality { self.sgRequestHighQualityPhotos?() } // MARK: Swiftgram
                     self.sender.send(peers: self.model.selection.peers, topics: self.model.selection.topics, caption: self.captureCaption?() ?? self.caption, silently: silently, hidesSenderNames: self.hidesSenderNames)
                 }))
             }
