@@ -104,6 +104,9 @@ swift_library(
         "//submodules/WebPBinding:WebPBinding",
         "//submodules/Components/ReactionImageComponent:ReactionImageComponent",
         "//submodules/TranslateUI:TranslateUI",
+        "//submodules/TelegramUI/Components/Chat/ChatInputDictation",
+        "//submodules/TelegramUI/Components/Chat/ChatInputDictationEngine",
+        "//submodules/TelegramUI/Components/Settings/SpeechToTextSettingsScreen",
         "//submodules/QrCodeUI:QrCodeUI",
         "//submodules/AnimatedStickerNode:AnimatedStickerNode",
         "//submodules/TelegramAnimatedStickerNode:TelegramAnimatedStickerNode",
@@ -173,6 +176,7 @@ swift_library(
     deps = [
         ":SettingsUI",
         "//submodules/TelegramCore:TelegramCore",
+        "//submodules/TelegramUIPreferences:TelegramUIPreferences",
     ],
 )
 
