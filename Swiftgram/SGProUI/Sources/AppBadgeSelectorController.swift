@@ -33,7 +33,19 @@ func getAvailableAppBadges() -> [AppBadge] {
 
     return appBadges
 }
-    
+
+private func appBadges(_ styles: [(name: String, title: String)]) -> [AppBadge] {
+    return styles.filter { !$0.name.hasSuffix("DuckyAppBadge") || SGSimpleSettings.shared.duckyAppIconAvailable }.map { AppBadge(displayName: $0.title, assetName: $0.name) }
+}
+
+func getAyuGramAppBadges() -> [AppBadge] {
+    return appBadges(ayuGramAppBadgeStyles)
+}
+
+func getSwiftgramAppBadges() -> [AppBadge] {
+    return appBadges(swiftgramAppBadgeStyles)
+}
+
 struct AppBadgeSettingsView: View {
     let context: AccountContext
     
@@ -41,7 +53,7 @@ struct AppBadgeSettingsView: View {
     @Environment(\.lang) var lang: String
     
     @State var selectedBadge: AppBadge
-    let availableAppBadges: [AppBadge] = getAvailableAppBadges()
+    let availableAppBadges: [AppBadge] = getAyuGramAppBadges() + getSwiftgramAppBadges()
 
     private enum Layout {
         static let cardCorner: CGFloat = 12
@@ -69,24 +81,39 @@ struct AppBadgeSettingsView: View {
     
     private func onSelectBadge(_ badge: AppBadge) {
         self.selectedBadge = badge
-        let image = UIImage(bundleImageName: selectedBadge.assetName) ?? UIImage(bundleImageName: "Components/AppBadge")
         if self.context.sharedContext.immediateSGStatus.status > 1 {
             DispatchQueue.main.async {
-                SGSimpleSettings.shared.customAppBadge = selectedBadge.assetName
-                self.context.sharedContext.mainWindow?.badgeView.image = image
+                SGSimpleSettings.shared.customAppBadge = badge.assetName
+                self.context.sharedContext.mainWindow?.badgeView.image = ayuGramAppBadgeImage(style: badge.assetName, scale: 0)
             }
         }
     }
     
     var body: some View {
         ScrollView {
+            badgeSection(title: "AyuGram", badges: getAyuGramAppBadges())
+            badgeSection(title: "Swiftgram", badges: getSwiftgramAppBadges())
+                .padding(.bottom, 24)
+        }
+        .background(theme.backgroundColor.ignoresSafeArea())
+        .sgNavigationTitle("AppBadge.Title".i18n(lang))
+    }
+
+    @ViewBuilder
+    private func badgeSection(title: String, badges: [AppBadge]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased())
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .padding(.horizontal, Layout.horizontalPadding + 4)
+
             LazyVGrid(columns: columns, alignment: .center, spacing: Layout.columnSpacing) {
-                ForEach(availableAppBadges) { badge in
+                ForEach(badges) { badge in
                     Button {
                         onSelectBadge(badge)
                     } label: {
                         VStack(spacing: 8) {
-                            Image(badge.assetName)
+                            Image(uiImage: ayuGramAppBadgeImage(style: badge.assetName, scale: 3))
                                 .resizable()
                                 .scaledToFit()
                                 .frame(height: Layout.imageHeight)
@@ -108,13 +135,9 @@ struct AppBadgeSettingsView: View {
                 }
             }
             .padding(.horizontal, Layout.horizontalPadding)
-            .padding(.vertical, 24)
-
         }
-        .background(theme.backgroundColor.ignoresSafeArea())
-        .sgNavigationTitle("AppBadge.Title".i18n(lang))
+        .padding(.top, 24)
     }
-    
 }
 
 public func sgAppBadgeSettingsController(context: AccountContext, presentationData: PresentationData? = nil) -> ViewController {

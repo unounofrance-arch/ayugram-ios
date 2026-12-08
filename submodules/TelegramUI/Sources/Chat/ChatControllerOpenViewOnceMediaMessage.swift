@@ -128,9 +128,10 @@ extension ChatControllerImpl {
             return
         }
         
-        let isIncoming = message.effectivelyIncoming(self.context.account.peerId)
         
         var presentImpl: ((ViewController) -> Void)?
+        var dismissImpl: (() -> Void)?
+        var viewerItems: [ContextMenuItem] = []
         let configuration = ContextController.Configuration(
             sources: [
                 ContextController.Source(
@@ -147,8 +148,8 @@ extension ChatControllerImpl {
                             presentImpl?(c)
                         }
                     )),
-                    items: .single(ContextController.Items(content: .list([]))),
-                    closeActionTitle: isIncoming ? self.presentationData.strings.Chat_PlayOnceMesasgeCloseAndDelete : self.presentationData.strings.Chat_PlayOnceMesasgeClose,
+                    items: .single(ContextController.Items(content: .list(viewerItems))),
+                    closeActionTitle: self.presentationData.strings.Chat_PlayOnceMesasgeClose,
                     closeAction: { [weak self] in
                         if let self {
                             self.context.sharedContext.mediaManager.setPlaylist(nil, type: .voice, control: .playback(.pause))
@@ -170,6 +171,10 @@ extension ChatControllerImpl {
         
         presentImpl = { [weak contextController] c in
             contextController?.present(c, in: .current)
+        }
+        dismissImpl = { [weak self, weak contextController] in
+            self?.context.sharedContext.mediaManager.setPlaylist(nil, type: .voice, control: .playback(.pause))
+            contextController?.dismiss(completion: nil)
         }
         
         let _ = self.context.sharedContext.openChatMessage(OpenChatMessageParams(context: self.context, chatLocation: nil, chatFilterTag: nil, chatLocationContextHolder: nil, message: message._asMessage(), standalone: false, reverseMessageGalleryOrder: false, navigationController: nil, dismissInput: { }, present: { _, _, _ in }, transitionNode: { _, _, _ in return nil }, addToTransitionSurface: { _ in }, openUrl: { _ in }, openPeer: { _, _ in }, callPeer: { _, _ in }, openConferenceCall: { _ in

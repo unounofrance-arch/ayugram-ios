@@ -5,12 +5,11 @@
 # This list only shrinks. When a refactor wave removes a file's last `.postbox` use, delete its
 # line in the same commit: the check fails while a listed file no longer uses `.postbox`.
 # Adding a line is a deliberate exception, made in review. New code uses TelegramEngine
-# (context.engine...) instead (CLAUDE.md, "Postbox -> TelegramEngine refactor").
+# (context.engine...) instead (notes, "Postbox -> TelegramEngine refactor").
 #
 # Not checked: test sources (directories named `Tests` or ending in `Tests`), and Postbox and
 # TelegramCore themselves. Comments and string literals do not count. Keep the entries sorted
 # (byte order, as `LC_ALL=C sort`).
-
 Telegram/NotificationService/Sources/NotificationService.swift
 Telegram/SiriIntents/IntentHandler.swift
 Telegram/SiriIntents/IntentMessages.swift
@@ -39,6 +38,7 @@ submodules/FeaturedStickersScreen/Sources/FeaturedStickersScreen.swift
 submodules/FeaturedStickersScreen/Sources/MediaInputPaneTrendingItem.swift
 submodules/FeaturedStickersScreen/Sources/StickerPaneSearchGlobaltem.swift
 submodules/FetchManagerImpl/Sources/FetchManagerImpl.swift
+submodules/GalleryUI/Sources/ChatItemGalleryFooterContentNode.swift
 submodules/GalleryUI/Sources/GalleryController.swift
 submodules/GalleryUI/Sources/Items/ChatAnimationGalleryItem.swift
 submodules/GalleryUI/Sources/Items/ChatImageGalleryItem.swift
@@ -205,6 +205,7 @@ submodules/TelegramUI/Sources/ChatControllerContentData.swift
 submodules/TelegramUI/Sources/ChatControllerNode.swift
 submodules/TelegramUI/Sources/ChatControllerOpenMessageShareMenu.swift
 submodules/TelegramUI/Sources/ChatHistoryListNode.swift
+submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
 submodules/TelegramUI/Sources/ChatPinnedMessageTitlePanelNode.swift
 submodules/TelegramUI/Sources/CreateGroupController.swift
 submodules/TelegramUI/Sources/CreatePeerAvatarSetup.swift

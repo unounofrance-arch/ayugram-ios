@@ -31,7 +31,7 @@ final class PhysicsScrollView: UIView {
     private var flightGeneration = 0
     private static let flightAnimationKey = "decelerationFlight"
 
-    /// Layer-LOCAL time (CLAUDE.md gotcha). Equals `CACurrentMediaTime()` only at default layer speed;
+    /// Layer-LOCAL time (notes gotcha). Equals `CACurrentMediaTime()` only at default layer speed;
     /// reading it via `convertTime` keeps the flight sampler on CA's rendered position under slow-mo.
     static func localTime(of layer: CALayer) -> CFTimeInterval {
         layer.convertTime(CACurrentMediaTime(), from: nil)

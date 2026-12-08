@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import Postbox
 internal import TelegramApi
@@ -50,7 +51,8 @@ func _internal_applyMaxReadIndexInteractively(transaction: Transaction, stateMan
     guard peerKeepsReadState(transaction.getPeer(index.id.peerId)) else {
         return
     }
-    let messageIds = transaction.applyInteractiveReadMaxIndex(index)
+    let suppressRead = AyuGramSettings.shared.snapshot.suppressRead
+    let messageIds = transaction.applyInteractiveReadMaxIndex(index, synchronize: !suppressRead)
     
     if let peer = transaction.getPeer(index.id.peerId), peer.isForumOrMonoForum {
         if let combinedPeerReadState = transaction.getCombinedPeerReadState(peer.id), combinedPeerReadState.count == 0 {
@@ -110,6 +112,9 @@ func _internal_applyMaxReadIndexInteractively(transaction: Transaction, stateMan
         }
     }
     
+    // Preserve local unread counters, but neither start secret-chat timers nor
+    // notify server-facing state-manager observers while private reading is on.
+    if suppressRead { return }
     if index.id.peerId.namespace == Namespaces.Peer.SecretChat {
         let timestamp = Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970)
         for id in messageIds {
@@ -214,6 +219,7 @@ func _internal_togglePeerUnreadMarkInteractively(postbox: Postbox, network: Netw
 }
 
 func _internal_toggleForumThreadUnreadMarkInteractively(transaction: Transaction, network: Network, viewTracker: AccountViewTracker, peerId: PeerId, threadId: Int64, setToValue: Bool?) {
+    let suppressRead = AyuGramSettings.shared.snapshot.suppressRead
     guard let peer = transaction.getPeer(peerId) else {
         return
     }
@@ -237,7 +243,7 @@ func _internal_toggleForumThreadUnreadMarkInteractively(transaction: Transaction
         
         if peer.isForum {
         } else if peer.isMonoForum {
-            if let inputPeer = apiInputPeer(peer), let subPeer = transaction.getPeer(PeerId(threadId)).flatMap(apiInputPeer) {
+            if !suppressRead, let inputPeer = apiInputPeer(peer), let subPeer = transaction.getPeer(PeerId(threadId)).flatMap(apiInputPeer) {
                 let _ = network.request(Api.functions.messages.markDialogUnread(flags: 1 << 0, parentPeer: inputPeer, peer: .inputDialogPeer(.init(peer: subPeer)))).start()
             }
         }
@@ -261,6 +267,7 @@ func _internal_toggleForumThreadUnreadMarkInteractively(transaction: Transaction
 }
 
 func _internal_markForumThreadAsReadInteractively(transaction: Transaction, network: Network, viewTracker: AccountViewTracker, peerId: PeerId, threadId: Int64) {
+    let suppressRead = AyuGramSettings.shared.snapshot.suppressRead
     guard let peer = transaction.getPeer(peerId) else {
         return
     }
@@ -291,6 +298,7 @@ func _internal_markForumThreadAsReadInteractively(transaction: Transaction, netw
 }
 
 func _internal_togglePeerUnreadMarkInteractively(transaction: Transaction, network: Network, viewTracker: AccountViewTracker, peerId: PeerId, setToValue: Bool? = nil) {
+    let suppressRead = AyuGramSettings.shared.snapshot.suppressRead
     guard let peer = transaction.getPeer(peerId) else {
         return
     }
@@ -345,12 +353,12 @@ func _internal_togglePeerUnreadMarkInteractively(transaction: Transaction, netwo
         
 if hasUnread {
             if setToValue == nil || !(setToValue!) {
-                _internal_readPeerHistoryToTopInteractively(transaction: transaction, peer: peer, principalNamespace: principalNamespace)
-                viewTracker.updateMarkAllMentionsSeen(peerId: peerId, threadId: nil)
+                _internal_readPeerHistoryToTopInteractively(transaction: transaction, peer: peer, principalNamespace: principalNamespace, synchronize: !suppressRead)
+                if !suppressRead { viewTracker.updateMarkAllMentionsSeen(peerId: peerId, threadId: nil) }
             }
         } else {
             if setToValue == nil || setToValue! {
-                transaction.applyMarkUnread(peerId: peerId, namespace: principalNamespace, value: true, interactive: true)
+                transaction.applyMarkUnread(peerId: peerId, namespace: principalNamespace, value: true, interactive: !suppressRead)
             }
         }
     }
@@ -364,9 +372,9 @@ if hasUnread {
 /// Reading only up to the newest stored message left such a message unread on the server, which then answered with
 /// it still unread (the push's `updateReadChannelInbox` with `still_unread_count`, or the validation that follows,
 /// since the local count no longer matched), so the chat returned to the list unread a moment after it left.
-func _internal_readPeerHistoryToTopInteractively(transaction: Transaction, peer: Peer, principalNamespace: MessageId.Namespace) {
+func _internal_readPeerHistoryToTopInteractively(transaction: Transaction, peer: Peer, principalNamespace: MessageId.Namespace, synchronize: Bool = true) {
     guard let topIndex = transaction.getTopPeerMessageIndex(peerId: peer.id) else {
-        transaction.applyMarkUnread(peerId: peer.id, namespace: principalNamespace, value: false, interactive: true)
+        transaction.applyMarkUnread(peerId: peer.id, namespace: principalNamespace, value: false, interactive: synchronize)
         return
     }
     var readIndex = topIndex
@@ -384,7 +392,7 @@ func _internal_readPeerHistoryToTopInteractively(transaction: Transaction, peer:
             }
         }
     }
-    let _ = transaction.applyInteractiveReadMaxIndex(readIndex)
+    let _ = transaction.applyInteractiveReadMaxIndex(readIndex, synchronize: synchronize)
 }
 
 public func clearPeerUnseenPersonalMessagesInteractively(account: Account, peerId: PeerId, threadId: Int64?) -> Signal<Never, NoError> {

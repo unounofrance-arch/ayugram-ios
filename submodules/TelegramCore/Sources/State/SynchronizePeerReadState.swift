@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import Postbox
 internal import TelegramApi
@@ -244,6 +245,29 @@ private func validatePeerReadState(network: Network, postbox: Postbox, stateMana
             |> ignoreValues
         }
         return stateManager.addCustomOperation(postbox.transaction { transaction -> PeerReadStateValidationError? in
+            if let currentReadState = transaction.getCombinedPeerReadState(peerId) {
+                loop: for (namespace, currentState) in currentReadState.states {
+                    if namespace == Namespaces.Message.Cloud {
+                        switch currentState {
+                        case let .idBased(localMaxIncomingReadId, _, _, _, _):
+                            if case let .idBased(updatedMaxIncomingReadId, _, _, updatedCount, updatedMarkedUnread) = readState {
+                                if localReadMarkIsAheadOfServer(localMaxIncomingReadId: localMaxIncomingReadId, serverMaxIncomingReadId: updatedMaxIncomingReadId, serverCount: updatedCount, serverMarkedUnread: updatedMarkedUnread) {
+                                    // AyuGram: reads made while receipts are hidden stay local, so
+                                    // the server stays behind on purpose. Retrying here restarted
+                                    // validation immediately and forever, flooding the network and
+                                    // the state manager until nothing else loaded. Keep the local
+                                    // read state and stop validating instead.
+                                    transaction.confirmSynchronizedIncomingReadState(peerId)
+                                    return nil
+                                }
+                            }
+                        default:
+                            break
+                        }
+                        break loop
+                    }
+                }
+            }
             var updatedReadState = readState
             if case let .idBased(updatedMaxIncomingReadId, updatedMaxOutgoingReadId, updatedMaxKnownId, updatedCount, updatedMarkedUnread) = readState, let readStates = transaction.getPeerReadStates(peerId) {
                 for (namespace, state) in readStates {
@@ -282,6 +306,9 @@ private func validatePeerReadState(network: Network, postbox: Postbox, stateMana
 }
 
 private func pushPeerReadState(network: Network, postbox: Postbox, stateManager: AccountStateManager, peerId: PeerId, readState: PeerReadState) -> Signal<PeerReadState, PeerReadStateValidationError> {
+    // Consume unsent local sync work while privacy is active. Do not fabricate pts
+    // or a server response, and do not retain a queue that flushes on disable.
+    if AyuGramSettings.shared.snapshot.suppressRead { return .single(readState) }
     if peerId.namespace == Namespaces.Peer.SecretChat {
         // Decide whether a request is needed before looking the peer up: inputSecretChat fails
         // with .retry when the peer is not a TelegramSecretChat, which would respin an operation

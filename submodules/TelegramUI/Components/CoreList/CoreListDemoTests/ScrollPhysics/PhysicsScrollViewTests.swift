@@ -5,7 +5,7 @@ import QuartzCore
 
 final class PhysicsScrollViewTests: XCTestCase {
     /// The flight sampler MUST read layer-LOCAL time (convertTime), not media time, so it tracks CA
-    /// under slowed playback (CLAUDE.md: "the analytic slide clock is the layer's LOCAL time").
+    /// under slowed playback (notes: "the analytic slide clock is the layer's LOCAL time").
     /// A frozen layer (speed == 0) makes convertTime == timeOffset regardless of media time.
     func testLocalTimeRoutesThroughConvertTime() {
         let layer = CALayer()

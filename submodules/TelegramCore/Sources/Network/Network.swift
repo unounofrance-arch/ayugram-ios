@@ -1,4 +1,5 @@
-import SGSimpleSettings // MARK: Swiftgram
+// MARK: Swiftgram
+import SGSimpleSettings
 
 import Foundation
 import WebProxyTransport
@@ -607,8 +608,8 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             }
             
             let useTempAuthKeys: Bool = true
-            
-            let context = MTContext(serialization: serialization, encryptionProvider: arguments.encryptionProvider, apiEnvironment: apiEnvironment, isTestingEnvironment: testingEnvironment, useTempAuthKeys: useTempAuthKeys, forceLocalDNS: SGSimpleSettings.shared.localDNSForProxyHost) // MARK: Swiftgram
+            let forceLocalDNS: Bool = SGSimpleSettings.shared.localDNSForProxyHost
+            let context = MTContext(serialization: serialization, encryptionProvider: arguments.encryptionProvider, apiEnvironment: apiEnvironment, isTestingEnvironment: testingEnvironment, useTempAuthKeys: useTempAuthKeys, forceLocalDNS: forceLocalDNS)
             context.refreshesTemporaryKeys = !supplementary
             
             if let networkSettings = networkSettings {
@@ -980,6 +981,7 @@ public final class Network: NSObject {
     /// the request starts, not when it is built: that request is the account's first sync request of the process, which
     /// the main session sends alone.
     private let launchLeadAvailable: Atomic<Bool>
+    let ayuOfflineGuard = AyuOfflineGuard()
     private let webProxyLeaseToken = UUID()
     private let webProxyActive: ValuePromise<Bool>
     private let webProxyCarrierDemandDisposable = MetaDisposable()
@@ -1084,6 +1086,7 @@ public final class Network: NSObject {
         super.init()
         
         mainSessionDelegate.network = self
+        self.ayuOfflineGuard.network = self
         
         let _contextProxyId = self._contextProxyId
         let networkHelper = NetworkHelper(requestPublicKeys: { [weak self] id in
@@ -1128,6 +1131,7 @@ public final class Network: NSObject {
             _contextProxyId.set(value)
         }, contextLoggedOutUpdated: { [weak self] in
             Logger.shared.log("Network", "contextLoggedOut")
+            AyuGramSessionLog.log("network: logout check says the server does not know the permanent key")
             self?.loggedOut?()
         }, contextPermanentKeyUnknown: { [weak self] datacenterId, authKeyId in
             self?.permanentKeyUnknown?(datacenterId, authKeyId)
@@ -1344,6 +1348,7 @@ public final class Network: NSObject {
 
     fileprivate func mainSessionAuthorizationRequired() {
         Logger.shared.log("Network", "requestMessageServiceAuthorizationRequired")
+        AyuGramSessionLog.log("network: authorization required, \(AyuGramSessionLog.lastAuthError())")
         self.loggedOut?()
     }
     
@@ -1465,7 +1470,10 @@ public final class Network: NSObject {
     
     func requestWithAdditionalInfo<T>(_ data: (FunctionDescription, Buffer, DeserializeFunctionResponse<T>), info: NetworkRequestAdditionalInfo, tag: NetworkRequestDependencyTag? = nil, automaticFloodWait: Bool = true, onFloodWaitError: ((String) -> Void)? = nil) -> Signal<NetworkRequestResult<T>, MTRpcError> {
         let requestService = self.requestService
+        let requestService = self.requestService
         let requestGate = self.requestGate
+        let ayuOfflineGuard = self.ayuOfflineGuard
+        let ayuMethodName = data.0.name
         return Signal { [requestService, requestGate] subscriber in
             let request = NetworkEngineRequest(
                 payload: data.1.makeData(),
@@ -1493,6 +1501,7 @@ public final class Network: NSObject {
                 completed: { result in
                     switch result {
                     case let .success(response):
+                        ayuOfflineGuard.noteRequest(ayuMethodName)
                         if let result = (response.result as! BoxedMessage).body as? T {
                             subscriber.putNext(.result(result))
                             subscriber.putCompletion()
@@ -1514,8 +1523,11 @@ public final class Network: NSObject {
     /// request is the launch lead if it is the first to ask (it takes `launchLeadAvailable` at its start).
     func request<T>(_ data: (FunctionDescription, Buffer, DeserializeFunctionResponse<T>), tag: NetworkRequestDependencyTag? = nil, automaticFloodWait: Bool = true, failOnServerErrors: Bool = false, onFloodWaitError: ((String) -> Void)? = nil, asLaunchLead: Bool = false, started: ((NetworkRequestId) -> Void)? = nil) -> Signal<T, MTRpcError> {
         let requestService = self.requestService
+        let requestService = self.requestService
         let requestGate = self.requestGate
         let launchLeadAvailable = self.launchLeadAvailable
+        let ayuOfflineGuard = self.ayuOfflineGuard
+        let ayuMethodName = data.0.name
         return Signal { [requestService, requestGate] subscriber in
             let isLaunchLead = asLaunchLead && launchLeadAvailable.swap(false)
             let request = NetworkEngineRequest(
@@ -1536,6 +1548,7 @@ public final class Network: NSObject {
                 completed: { result in
                     switch result {
                     case let .success(response):
+                        ayuOfflineGuard.noteRequest(ayuMethodName)
                         if let result = (response.result as! BoxedMessage).body as? T {
                             subscriber.putNext(result)
                             subscriber.putCompletion()

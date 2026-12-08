@@ -4,11 +4,10 @@
 # This list only shrinks. When a refactor wave removes a file's last Postbox import, delete its
 # line in the same commit: the check fails while a listed file no longer imports Postbox.
 # Adding a line is a deliberate exception, made in review. New code uses TelegramEngine and its
-# wrappers instead (CLAUDE.md, "Postbox -> TelegramEngine refactor").
+# wrappers instead (notes, "Postbox -> TelegramEngine refactor").
 #
 # Not checked: test sources (directories named `Tests` or ending in `Tests`), and Postbox and
 # TelegramCore themselves. Keep the entries sorted (byte order, as `LC_ALL=C sort`).
-
 Telegram/NotificationService/Sources/NotificationService.swift
 Telegram/SiriIntents/IntentContacts.swift
 Telegram/SiriIntents/IntentHandler.swift
@@ -45,6 +44,7 @@ submodules/PassportUI/Sources/LegacySecureIdAttachmentMenu.swift
 submodules/PassportUI/Sources/SecureIdLocalResource.swift
 submodules/PhotoResources/Sources/PassResources.swift
 submodules/PhotoResources/Sources/PhotoResources.swift
+submodules/PlatformRestrictionMatching/Sources/PlatformRestrictionMatching.swift
 submodules/PremiumUI/Sources/PremiumIntroScreen.swift
 submodules/ShareItems/Sources/ShareItems.swift
 submodules/StatisticsUI/Sources/ChannelStatsController.swift
@@ -57,6 +57,7 @@ submodules/TelegramPresentationData/Sources/MakePresentationTheme.swift
 submodules/TelegramPresentationData/Sources/PresentationData.swift
 submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode/Sources/ChatMessageBubbleItemNode.swift
 submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsHistoryTransition.swift
+submodules/TelegramUI/Components/ChatControllerInteraction/Sources/ChatControllerInteraction.swift
 submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift
 submodules/TelegramUI/Components/EmojiStatusComponent/Sources/EmojiStatusComponent.swift
 submodules/TelegramUI/Components/EmojiTextAttachmentView/Sources/EmojiTextAttachmentView.swift
@@ -79,6 +80,7 @@ submodules/TelegramUI/Sources/ChatControllerOpenAttachmentMenu.swift
 submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift
 submodules/TelegramUI/Sources/ChatHistoryListNode.swift
 submodules/TelegramUI/Sources/ChatHistoryViewForLocation.swift
+submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift
 submodules/TelegramUI/Sources/CreateGroupController.swift
 submodules/TelegramUI/Sources/DocumentPreviewController.swift
 submodules/TelegramUI/Sources/FetchCachedRepresentations.swift

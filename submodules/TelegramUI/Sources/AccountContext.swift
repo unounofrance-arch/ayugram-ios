@@ -1,7 +1,5 @@
-// MARK: Swiftgram
 import SGStrings
 import SGSimpleSettings
-//
 
 import PasscodeCore
 import PasscodeUI
@@ -319,6 +317,8 @@ public final class AccountContextImpl: AccountContext {
     
     public private(set) var isPremium: Bool
     
+    private var ayuProfileObserver: NSObjectProtocol?
+    private var ayuProfileForegroundDisposable: Disposable?
     private var isFrozenDisposable: Disposable?
     public private(set) var isFrozen: Bool
     
@@ -683,6 +683,19 @@ public final class AccountContextImpl: AccountContext {
             MessageWidgetIsolation.usesExtension = settings.widgetsInExtension
             MessageWidgetEngine.debugOverride = MessageWidgetEngine.Override(rawValue: settings.widgetEngine) ?? .server
         })
+        self.ayuProfileForegroundDisposable = (sharedContext.applicationBindings.applicationInForeground
+        |> deliverOnMainQueue).start(next: { active in AyuGramClientBadges.shared.setForeground(active) })
+        self.ayuProfileObserver = NotificationCenter.default.addObserver(forName: AyuGramClientBadges.didChange, object: nil, queue: .main) { [weak self] notification in
+            guard let self, let ids = notification.userInfo?["peerIds"] as? [Int64], !ids.isEmpty else { return }
+            let _ = self.account.postbox.transaction { transaction -> Void in
+                for id in ids where id > 0 {
+                    let peerId = EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(id))
+                    if let peer = transaction.getPeer(peerId) as? TelegramUser {
+                        transaction.updatePeersInternal([peer.withUpdatedFlags(peer.flags)], update: { _, updated in updated })
+                    }
+                }
+            }.start()
+        }
 
         self.twoStepAuthData.set(
             .single(nil)
@@ -763,6 +776,8 @@ public final class AccountContextImpl: AccountContext {
         self.userLimitsConfigurationDisposable?.dispose()
         self.peerNameColorsConfigurationDisposable?.dispose()
         self.isFrozenDisposable?.dispose()
+        self.ayuProfileForegroundDisposable?.dispose()
+        if let observer = self.ayuProfileObserver { NotificationCenter.default.removeObserver(observer) }
     }
     
     public func storeSecureIdPassword(password: String) {
@@ -1069,11 +1084,7 @@ public final class AccountContextImpl: AccountContext {
     
     public func requestCall(peerId: EnginePeer.Id, isVideo: Bool, completion: @escaping () -> Void) {
         // MARK: Swiftgram
-        let makeCall = { [weak self] in
-        guard let self else {
-            return
-        }
-        //
+        let makeCall = {
         guard let callResult = self.sharedContext.callManager?.requestCall(context: self, peerId: peerId, isVideo: isVideo, endCurrentIfAny: false) else {
             return
         }
@@ -1154,7 +1165,6 @@ public final class AccountContextImpl: AccountContext {
         } else {
             makeCall()
         }
-        //
     }
     
     public func getAppConfigValue(_ key: String) -> Any? {

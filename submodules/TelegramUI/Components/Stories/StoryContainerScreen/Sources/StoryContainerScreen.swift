@@ -450,11 +450,10 @@ private final class StoryContainerScreenComponent: Component {
         
         private var pendingNavigationToItemId: EngineStoryId?
         
-        // MARK: Swiftgram
         private let storiesWarning = ComponentView<Empty>()
+        private var requestedDisplayStoriesWarning: Bool = SGSimpleSettings.shared.warnOnStoriesOpen // MARK: Swiftgram
         private var displayStoriesWarningDisposable: Disposable?
         private var isDisplayingStoriesWarning: Bool = false
-        //
         
         private let interactionGuide = ComponentView<Empty>()
         private var isDisplayingInteractionGuide: Bool = false
@@ -1173,7 +1172,7 @@ private final class StoryContainerScreenComponent: Component {
                     guard let self else {
                         return
                     }
-                    if !value && !self.isDisplayingInteractionGuide && !self.isDisplayingStoriesWarning { // MARK: Swiftgram
+                    if !value && (!self.isDisplayingInteractionGuide || !self.isDisplayingStoriesWarning) {
                         if let stateValue = self.stateValue, let slice = stateValue.slice, let itemSetView = self.visibleItemSetViews[slice.peer.id], let currentItemView = itemSetView.view.view as? StoryItemSetContainerComponent.View {
                             currentItemView.maybeDisplayReactionTooltip()
                         }
@@ -1294,11 +1293,6 @@ private final class StoryContainerScreenComponent: Component {
         
         private var previousBackNavigationTime: Double?
         private func navigate(direction: StoryItemSetContainerComponent.NavigationDirection) {
-            // MARK: Swiftgram
-            guard !self.isDisplayingStoriesWarning else {
-                return
-            }
-            //
             guard let component = self.component, let environment = self.environment, let controller = environment.controller() as? StoryContainerScreen else {
                 return
             }
@@ -1359,7 +1353,7 @@ private final class StoryContainerScreenComponent: Component {
             guard let stateValue = self.stateValue, let slice = stateValue.slice, let itemSetView = self.visibleItemSetViews[slice.peer.id], let itemSetComponentView = itemSetView.view.view as? StoryItemSetContainerComponent.View else {
                 return false
             }
-            if self.isDisplayingInteractionGuide || self.isDisplayingStoriesWarning || self.itemSetPanState != nil { // MARK: Swiftgram
+            if self.isDisplayingInteractionGuide || self.itemSetPanState != nil {
                 return false
             }
             if !itemSetComponentView.allowsInteractiveGestures() || !itemSetComponentView.storyAccessibilityCanNavigate() {
@@ -1400,16 +1394,7 @@ private final class StoryContainerScreenComponent: Component {
         
         func accessibilityFocusShownStory() {
             Queue.mainQueue().after(0.5, { [weak self] in
-                // MARK: Swiftgram
-                guard let self, !self.isDisplayingStoriesWarning else {
-                    return
-                }
-                if self.isDisplayingInteractionGuide {
-                    UIAccessibility.post(notification: .layoutChanged, argument: self.interactionGuide.view)
-                    return
-                }
-                //
-                guard let slice = self.stateValue?.slice, let itemSetView = self.visibleItemSetViews[slice.peer.id], let itemSetComponentView = itemSetView.view.view as? StoryItemSetContainerComponent.View else { // MARK: Swiftgram
+                guard let self, let slice = self.stateValue?.slice, let itemSetView = self.visibleItemSetViews[slice.peer.id], let itemSetComponentView = itemSetView.view.view as? StoryItemSetContainerComponent.View else {
                     return
                 }
                 UIAccessibility.post(notification: .layoutChanged, argument: itemSetComponentView.storyAccessibilityFocusElement())
@@ -1499,7 +1484,8 @@ private final class StoryContainerScreenComponent: Component {
                 })
                 
                 // MARK: Swiftgram
-                if SGSimpleSettings.shared.warnOnStoriesOpen {
+                self.requestedDisplayStoriesWarning = SGSimpleSettings.shared.warnOnStoriesOpen
+                if self.requestedDisplayStoriesWarning {
                     self.isDisplayingStoriesWarning = true
                     if update {
                         self.state?.updated(transition: .immediate)
@@ -1565,13 +1551,11 @@ private final class StoryContainerScreenComponent: Component {
                         if case .file = slice.item.storyItem.media {
                             isVideo = true
                         }
-                        // MARK: Swiftgram
                         // TODO(swiftgram): Show warning on each new peerId story
-                        /* if SGSimpleSettings.shared.warnOnStoriesOpen, let previousSlice = stateValue?.previousSlice, previousSlice.peer.id != slice.peer.id {
-                            self.isDisplayingStoriesWarning = SGSimpleSettings.shared.warnOnStoriesOpen
+                        /* if self.requestedDisplayStoriesWarning, let previousSlice = stateValue?.previousSlice, previousSlice.peer.id != slice.peer.id {
+                            self.isDisplayingStoriesWarning = self.requestedDisplayStoriesWarning
                             update = false
                         }*/
-                        //
                     }
                     self.focusedItem.set(focusedItemId)
                     self.contentWantsVolumeButtonMonitoring.set(isVideo)
@@ -2085,7 +2069,7 @@ private final class StoryContainerScreenComponent: Component {
                             itemSetView.isHidden = isItemSetsContainerBand && self.isAnimatingOut && i != focusedIndex
                             // VoiceOver reads only the focused peer's stories: the neighbours kept for the cube
                             // transition are not on screen.
-                            itemSetView.accessibilityElementsHidden = i != focusedIndex || self.isDisplayingStoriesWarning // MARK: Swiftgram
+                            itemSetView.accessibilityElementsHidden = i != focusedIndex
                             if itemSetComponentView.superview == nil {
                                 itemSetView.tintLayer.isDoubleSided = false
                                 itemSetComponentView.layer.isDoubleSided = false
@@ -2269,13 +2253,12 @@ private final class StoryContainerScreenComponent: Component {
                             isInStealthMode: stealthModeTimeout != nil || SGSimpleSettings.shared.isStealthModeEnabled,
                             action: { [weak self] in
                                 self?.isDisplayingStoriesWarning = false
+                                self?.state?.updated(transition: .immediate)
                                 if let view = self?.storiesWarning.view as? SGStoryWarningComponent.View {
-                                    view.animateOut(completion: { [weak self] in
+                                    view.animateOut(completion: {
                                         view.removeFromSuperview()
-                                        self?.accessibilityFocusShownStory()
                                     })
                                 }
-                                self?.state?.updated(transition: .immediate)
                             },
                             close: { [weak self] in
                                 self?.environment?.controller()?.dismiss()
@@ -2291,19 +2274,15 @@ private final class StoryContainerScreenComponent: Component {
                     containerSize: availableSize
                 )
                 if let view = self.storiesWarning.view as? SGStoryWarningComponent.View {
-                    let isNewlyPresented = view.superview == nil
-                    if isNewlyPresented {
+                    if view.superview == nil {
                         self.addSubview(view)
                         
                         view.animateIn()
                     }
                     view.layer.zPosition = 1000.0
                     view.frame = CGRect(origin: .zero, size: availableSize)
-                    if isNewlyPresented {
-                        UIAccessibility.post(notification: .screenChanged, argument: view)
-                    }
                 }
-            } else if let view = self.storiesWarning.view as? SGStoryWarningComponent.View, view.superview != nil {
+            } else if let view = self.storiesWarning.view as? StoryInteractionGuideComponent.View, view.superview != nil {
                 view.animateOut(completion: {
                     view.removeFromSuperview()
                 })
@@ -2340,11 +2319,6 @@ private final class StoryContainerScreenComponent: Component {
                     view.removeFromSuperview()
                 })
             }
-            // MARK: Swiftgram
-            // Keep the guide's lifecycle, but let the warning take precedence until acknowledged.
-            self.interactionGuide.view?.isHidden = self.isDisplayingStoriesWarning
-            self.interactionGuide.view?.accessibilityElementsHidden = self.isDisplayingStoriesWarning
-            //
             
             return availableSize
         }

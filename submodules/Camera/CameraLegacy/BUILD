@@ -13,7 +13,7 @@ swift_library(
         "//submodules/Camera:CameraBundle",
     ],
     deps = [
-        "//Swiftgram/SGSimpleSettings:SGSimpleSettings", # MARK: Swiftgram
+        "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
         "//submodules/Camera",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/Display:Display",

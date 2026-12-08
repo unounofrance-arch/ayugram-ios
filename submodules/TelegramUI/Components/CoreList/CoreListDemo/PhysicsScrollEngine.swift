@@ -122,7 +122,7 @@ public final class PhysicsScrollEngine: NSObject, ScrollEngine {
     }
     static let flightKey = "listDecelerationFlight"
 
-    /// Layer-LOCAL time (CLAUDE.md gotcha). Equals `CACurrentMediaTime()` only at default layer speed;
+    /// Layer-LOCAL time (notes gotcha). Equals `CACurrentMediaTime()` only at default layer speed;
     /// reading it via `convertTime` keeps the flight sampler on CA's rendered position under slow-mo.
     private func localNow() -> CFTimeInterval { host.layer.convertTime(CACurrentMediaTime(), from: nil) }
 
@@ -1569,7 +1569,7 @@ public final class PhysicsScrollEngine: NSObject, ScrollEngine {
         // the hand-off. Keeping it double-counts the frame and the release steps FORWARD by
         // `releaseHandOffFrames × frameTravel` (12pt at 120Hz, 23pt at 60Hz off a 3000 pt/s flick, twice
         // that under the repeated-flick multiplier). Keyframe-only — `.stepped` writes the model once
-        // per frame just as the drag does. CLAUDE.md has the full account; `FlightLaunchContinuityTests`
+        // per frame just as the drag does. notes has the full account; `FlightLaunchContinuityTests`
         // locks it, and `FlightCatchContinuityTests` is the same seam sign-flipped at the catch.
         //
         // The probe still has to RUN, because it is a real integration frame and can END the

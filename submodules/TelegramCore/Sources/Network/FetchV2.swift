@@ -1,4 +1,4 @@
-import SGSimpleSettings // MARK: Swiftgram
+import SGSimpleSettings
 import Foundation
 import Postbox
 import SwiftSignalKit
@@ -505,15 +505,13 @@ private final class FetchImpl {
             
             self.fastDownloads = network.engineKind == .rust
             if isStory {
-                self.defaultPartSize = getSGDownloadPartSize(512 * 1024, fileSize: self.size) // MARK: Swiftgram
+                self.defaultPartSize = getSGDownloadPartSize(512 * 1024, fileSize: self.size)
             } else {
-                self.defaultPartSize = getSGDownloadPartSize(128 * 1024, fileSize: self.size) // MARK: Swiftgram
+                self.defaultPartSize = getSGDownloadPartSize(128 * 1024, fileSize: self.size)
             }
             self.cdnPartSize = 128 * 1024
-            // MARK: Swiftgram
             self.masterPendingParts = self.fastDownloads ? fastDownloadMasterPendingParts : getSGMaxPendingParts(6)
             self.cdnPendingParts = self.fastDownloads ? fastDownloadCdnPendingParts : getSGMaxPendingParts(6)
-            //
             
             // The resource id tells concurrent downloads apart; an Api value prints only its constructor name.
             self.loggingIdentifier = resource.id.stringRepresentation

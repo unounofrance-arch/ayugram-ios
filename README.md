@@ -1,129 +1,77 @@
-# Swiftgram
+# AyuGram for iOS
 
-Supercharged Telegram fork for iOS
+> Полное описание проекта, архитектура, аудит и инструкции по поддержке — [docs/PROJECT.md](docs/PROJECT.md).
 
-[<img src="https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg" height="50">](https://apps.apple.com/app/apple-store/id6471879502?pt=126511626&ct=gh&mt=8)
+Unofficial, open-source Telegram client for iOS built on [Swiftgram](https://github.com/Swiftgram/Telegram-iOS), which is itself based on [Telegram for iOS](https://github.com/TelegramMessenger/Telegram-iOS).
 
-- Download: [App Store](https://apps.apple.com/app/apple-store/id6471879502?pt=126511626&ct=gh&mt=8)
-- Telegram channel: https://t.me/swiftgram
-- Telegram chat: https://t.me/swiftgramchat
-- TestFlight beta, local chats, translations and other [@SwiftgramLinks](https://t.me/s/SwiftgramLinks)
+The base is pinned to `Swiftgram/Telegram-iOS@cf8b23beaaac4126a396337ac2d5be13f9f76b66` (`versions.json`: Telegram 13.2, Xcode 27.1, Bazel 9.2.0).
 
-Swiftgram's compilation steps are the same as for the official app. Below you'll find a complete compilation guide based on the official app.
+## Features
 
-# Telegram iOS Source Code Compilation Guide
+- **Ghost mode** — separate switches for read receipts, online status, typing, recording, upload progress and story views. A quick toggle sits in the chat list; a sent message can still mark its chat read on demand.
+- **Message history** — keeps deleted and edited messages of chosen chats on the device, with photos, videos, voice and round messages. Secret chats and one-time content are kept as well; the timer attributes are stripped from the kept copy so it does not expire twice.
+- **Content** — saving and forwarding from restricted chats is a switch, **off by default**. Screenshot and screen-recording notices in secret chats are not sent.
+- **Export** — a chat can be exported to text or ZIP, secret chats included (their messages come from the local store), protected content included, no size or entry limits.
+- **Push** — a sideloaded build cannot receive APNs pushes from Telegram, so the client registers a Web Push subscription against a relay of your own, which forwards the notification to the Bark app. Set the relay address and the Bark key in **Settings → Notifications**.
+- **Appearance** — local themes, backgrounds and icons (AyuClassic, AyuPurple, AyuRed). No network.
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+## Swiftgram features
 
-# Creating your Telegram Application
+Swiftgram's own feature set is kept, including the parts that talk to Swiftgram's backend:
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+- Swiftgram settings and their remote feed (`api.swiftgram.app`), the bot web app (`my.swiftgram.app`),
+  the registration-date lookup, the Swiftgram Pro purchase and its receipt validation.
+- Translation: Telegram's own `messages.translateText` and the Google fallback the settings offer.
+- Content analysis, Swiftgram badges, themes, chat-list and message-list tweaks.
 
-# Quick Compilation Guide
+That backend sees what Swiftgram's own app sends it: an app-scoped token derived from the account,
+a DeviceCheck device token and, when you buy Pro, the receipt. It is a third party; if you do not
+want that, build with the `standard` branch of an upstream Swiftgram checkout instead.
 
-## Get the Code
+## What AyuGram does not add
 
-```
-git clone --recursive -j8 https://github.com/Swiftgram/Telegram-iOS.git
-```
+- No AyuGram push relay, no Bark, no third-party notification service.
+- No update manifest and no in-app IPA install: the build you have is the build you run.
+- No chat import: an import file can forge incoming messages, so it is deliberately absent.
+- No silent-audio keep-alive and no background audio tricks.
 
-## Setup Xcode
+Everything AyuGram stores stays on the device. Secrets live in the Keychain, not in `UserDefaults`,
+and the session log carries counts, never account, chat or message identifiers.
 
-Install Xcode (directly from https://developer.apple.com/download/applications or using the App Store).
+## About `api_id`
 
-## Adjust Configuration
+`api_id`/`api_hash` come from repository secrets (`TELEGRAM_API_ID`, `TELEGRAM_API_HASH`) and are compiled in. That pair belongs to whoever registered it: Telegram names the session after it in **Active Sessions** and can restrict it. Build with your own pair from [my.telegram.org](https://my.telegram.org) to get your own name and your own risk. This repository ships no keys.
 
-1. Generate a random identifier:
-```
-openssl rand -hex 8
-```
-2. Create a new Xcode project. Use `Swiftgram` as the Product Name. Use `org.{identifier from step 1}` as the Organization Identifier.
-3. Open `Keychain Access` and navigate to `Certificates`. Locate `Apple Development: your@email.address (XXXXXXXXXX)` and double tap the certificate. Under `Details`, locate `Organizational Unit`. This is the Team ID.
-4. Edit `build-system/template_minimal_development_configuration.json`. Use data from the previous steps.
+## Branches
 
-## Generate an Xcode project
+| Branch | Contents |
+| --- | --- |
+| `standard` | Swiftgram with the AyuGram features |
+| `custom` | `standard` plus the appearance options |
+| `upstream` | Unmodified Swiftgram this project is based on |
 
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    generateProject \
-    --configurationPath=build-system/template_minimal_development_configuration.json \
-    --xcodeManagedCodesigning
-```
+## Building
 
-# Advanced Compilation Guide
+The app is built by GitHub Actions as unsigned IPAs. Sign them with your own certificate (AltStore, SideStore, Sideloadly, ESign, Feather, …) or run them in LiveContainer.
 
-## Xcode
+1. Fork or clone this repository.
+2. In **Settings → Secrets and variables → Actions**, add:
+   - `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` — from [my.telegram.org](https://my.telegram.org)
+   - `APPLE_TEAM_ID` — a 10-character team id (a placeholder such as `ABCDE12345` is enough for an unsigned build)
+   - `APP_BUNDLE_ID` — the bundle identifier to build with
+3. Open **Actions → AyuGram iOS → Run workflow** and choose the variant.
+4. Download the IPA from the run's artifacts or from the `build-NNNNNN` release.
 
-1. Copy and edit `build-system/appstore-configuration.json`.
-2. Copy `build-system/fake-codesigning`. Create and download provisioning profiles, using the `profiles` folder as a reference for the entitlements.
-3. Generate an Xcode project:
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    generateProject \
-    --configurationPath=configuration_from_step_1.json \
-    --codesigningInformationPath=directory_from_step_2
-```
+`ci/` holds the build driver, the source checks and the IPA verification. `build-manifest.json` next to the IPA records the upstream SHA, source commit, Xcode, Bazel, build number, extensions, bundle id, version and the IPA SHA256.
 
-## IPA
+## Updating to a new Swiftgram or Telegram version
 
-1. Repeat the steps from the previous section. Use distribution provisioning profiles.
-2. Run:
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    build \
-    --configurationPath=...see previous section... \
-    --codesigningInformationPath=...see previous section... \
-    --buildNumber=100001 \
-    --configuration=release_arm64
-```
+Fetch the new upstream revision into the `upstream` branch, then merge `upstream` into `standard` and `standard` into `custom`, resolving any conflicts.
 
-# FAQ
+## License
 
-## Xcode is stuck at "build-request.json not updated yet"
+GPL-2.0, the same as Telegram for iOS and Swiftgram. See [LICENSE](LICENSE).
 
-Occasionally, you might observe the following message in your build log:
-```
-"/Users/xxx/Library/Developer/Xcode/DerivedData/Telegram-xxx/Build/Intermediates.noindex/XCBuildData/xxx.xcbuilddata/build-request.json" not updated yet, waiting...
-```
+## Disclaimer
 
-Should this occur, simply cancel the ongoing build and initiate a new one.
-
-## Telegram_xcodeproj: no such package 
-
-Following a system restart, the auto-generated Xcode project might encounter a build failure accompanied by this error:
-```
-ERROR: Skipping '@rules_xcodeproj_generated//generator/Telegram/Telegram_xcodeproj:Telegram_xcodeproj': no such package '@rules_xcodeproj_generated//generator/Telegram/Telegram_xcodeproj': BUILD file not found in directory 'generator/Telegram/Telegram_xcodeproj' of external repository @rules_xcodeproj_generated. Add a BUILD file to a directory to mark it as a package.
-```
-
-If you encounter this issue, re-run the project generation steps in the README.
-
-
-# Tips
-
-## Codesigning is not required for simulator-only builds
-
-Add `--disableProvisioningProfiles`:
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    generateProject \
-    --configurationPath=path-to-configuration.json \
-    --codesigningInformationPath=path-to-provisioning-data \
-    --disableProvisioningProfiles
-```
-
-## Versions
-
-Each release is built using a specific Xcode version (see `versions.json`). The helper script checks the versions of the installed software and reports an error if they don't match the ones specified in `versions.json`. It is possible to bypass these checks:
-
-```
-python3 build-system/Make/Make.py --overrideXcodeVersion build ... # Don't check the version of Xcode
-```
+This project is not affiliated with Telegram or Swiftgram. Ghost-mode features break Telegram's rules and can get an account limited or banned, and the `api_id` belongs to whoever registered it. Use it on an account you can afford to lose.

@@ -1,4 +1,4 @@
-import SGSimpleSettings // MARK: Swiftgram
+import SGSimpleSettings
 import Foundation
 import UIKit
 import Display
@@ -884,11 +884,8 @@ public final class TabBarComponent: Component {
         func update(component: TabBarComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
             let innerInset: CGFloat = 4.0
             let isSystemLayout = component.axis == .horizontal && !component.isCompact && component.usesSystemLayout
-            var availableSize = CGSize(width: isSystemLayout ? availableSize.width : min(500.0, availableSize.width), height: availableSize.height) // MARK: Swiftgram
-            // MARK: Swiftgram
-            let sgUnreducedAvailableWidth = availableSize.width
-            // Compact layouts already size the bar for the visible items and search button.
-            if component.axis == .horizontal && !component.isCompact && !(SGSimpleSettings.shared.wideTabBar || component.search?.isActive ?? false) {
+            var availableSize = CGSize(width: isSystemLayout ? availableSize.width : min(500.0, availableSize.width), height: availableSize.height)
+            if !isSystemLayout && !(SGSimpleSettings.shared.wideTabBar || component.search?.isActive ?? false) { 
                 let widthReducer: CGFloat
 
                 switch component.items.count {
@@ -904,13 +901,12 @@ public final class TabBarComponent: Component {
                     widthReducer = 1.0
                 }
                 availableSize.width = availableSize.width / widthReducer
-                if component.search == nil { // MARK: Swiftgram
+                if !SGSimpleSettings.shared.tabBarSearchEnabled {
                     availableSize.width -= 48.0
                     availableSize.width -= innerInset * 2.0
                 }
             }
-            //
-
+            
             let previousComponent = self.component
             // A new axis or mode is applied without animation, so the capsule does not morph through
             // intermediate shapes.
@@ -929,15 +925,14 @@ public final class TabBarComponent: Component {
             
             self.overrideUserInterfaceStyle = component.theme.overallDarkAppearance ? .dark : .light
 
-            let sgShowsTitle = !component.isCompact && SGSimpleSettings.shared.showTabNames // MARK: Swiftgram
             // The search button is as tall as the bar.
             let barHeight: CGFloat
             if isSystemLayout {
-                barHeight = sgShowsTitle ? tabBarSystemBarThickness : tabBarCompactBarThickness // MARK: Swiftgram
+                barHeight = tabBarSystemBarThickness
             } else if component.isCompact {
                 barHeight = tabBarCompactBarThickness
             } else {
-                barHeight = (sgShowsTitle ? 56.0 : 40.0) + innerInset * 2.0 // MARK: Swiftgram
+                barHeight = (SGSimpleSettings.shared.showTabNames ? 56.0 : 40.0) + innerInset * 2.0
             }
 
             // Each item's title width at the unselected font, as `-[_UITabButton sizeThatFits:]` measures it.
@@ -968,38 +963,21 @@ public final class TabBarComponent: Component {
                         isUnconstrained: true
                     )),
                     environment: {},
-                    containerSize: CGSize(width: 200.0, height: sgShowsTitle ? 56.0 : 40.0) // MARK: Swiftgram
+                    containerSize: CGSize(width: 200.0, height: SGSimpleSettings.shared.showTabNames ? 56.0 : 40.0)
                 )
                 titleWidths.append(itemSize.width)
             }
-
-            // MARK: Swiftgram
-            if isSystemLayout && (1 ... 3).contains(component.items.count) && !SGSimpleSettings.shared.wideTabBar && search?.isActive != true {
-                // Keep the compact width, but never squeeze the tabs below Telegram's content-fitting width.
-                let searchWidth: CGFloat = search == nil ? 0.0 : barHeight + 8.0
-                let nativeTabsWidth = tabBarSystemItemsLayout(fittedItemWidths: titleWidths, availableLength: max(0.0, sgUnreducedAvailableWidth - searchWidth), hasAccessory: false).size.width
-                availableSize.width = min(sgUnreducedAvailableWidth, max(availableSize.width, nativeTabsWidth + searchWidth))
-            }
-            //
 
             var availableLength: CGFloat = availableSize.width
             if search != nil {
                 availableLength -= barHeight + 8.0
             }
-            var itemsLayout: TabBarItemsLayout // MARK: Swiftgram
+            let itemsLayout: TabBarItemsLayout
             if isSystemLayout {
-                itemsLayout = tabBarSystemItemsLayout(fittedItemWidths: titleWidths, availableLength: availableLength, hasAccessory: search != nil || SGSimpleSettings.shared.wideTabBar /* MARK: Swiftgram */)
+                itemsLayout = tabBarSystemItemsLayout(fittedItemWidths: titleWidths, availableLength: availableLength, hasAccessory: search != nil)
             } else {
                 itemsLayout = tabBarItemsLayout(axis: component.axis, isCompact: component.isCompact, unboundItemWidths: titleWidths.map { $0 + 10.0 * 2.0 }, availableLength: availableLength)
             }
-            // MARK: Swiftgram
-            if component.axis == .horizontal && !sgShowsTitle {
-                itemsLayout.size.height = barHeight
-                for index in itemsLayout.itemFrames.indices {
-                    itemsLayout.itemFrames[index].size.height = barHeight - innerInset * 2.0
-                }
-            }
-            //
             let tabsSize = itemsLayout.size
 
             var selectedItemFrame: CGRect?
@@ -1041,7 +1019,7 @@ public final class TabBarComponent: Component {
                         item: item,
                         theme: component.theme,
                         isSearchActive: search?.isActive == true,
-                        showsTitle: sgShowsTitle, // MARK: Swiftgram
+                        showsTitle: !component.isCompact,
                         isSelected: false,
                         tintSelectedItem: component.tintSelectedItem,
                         isSystemLayout: isSystemLayout,
@@ -1056,7 +1034,7 @@ public final class TabBarComponent: Component {
                         item: item,
                         theme: component.theme,
                         isSearchActive: search?.isActive == true,
-                        showsTitle: sgShowsTitle, // MARK: Swiftgram
+                        showsTitle: !component.isCompact,
                         isSelected: true,
                         tintSelectedItem: component.tintSelectedItem,
                         isSystemLayout: isSystemLayout,
@@ -1598,7 +1576,7 @@ private final class ItemComponent: Component {
             // A system item's title starts 35pt below its top: 7pt above the bottom of a 54pt item, for a 12pt line.
             let titleBottomInset: CGFloat = component.isSystemLayout ? 7.0 : 8.0
             let titleFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - titleSize.width) * 0.5), y: availableSize.height - titleBottomInset - titleSize.height), size: titleSize)
-            if let titleView = self.title.view {
+            if SGSimpleSettings.shared.showTabNames, let titleView = self.title.view {
                 if titleView.superview == nil {
                     self.contextContainerView.contentView.addSubview(titleView)
                 }

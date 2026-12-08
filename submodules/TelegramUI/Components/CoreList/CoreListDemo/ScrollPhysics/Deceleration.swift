@@ -66,7 +66,7 @@ struct Deceleration {
             }
             // The edge just crossed, not one re-derived from the offset: a release on (or within rounding of)
             // the min edge moving past it integrates for ~zero time and can still be `>= min` here, which
-            // `offset < min` read as the MAX edge. CoreList/CLAUDE.md, "The bounce springs toward the edge".
+            // `offset < min` read as the MAX edge. CoreList/notes, "The bounce springs toward the edge".
             spring(dtMs: dtMs - timeToBound, toward: edge)
             return (settleIfNeeded(), true)
         } else {

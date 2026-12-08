@@ -1,7 +1,5 @@
 // MARK: Swiftgram
-import SGStrings
-//
-
+import SGSimpleSettings
 import Foundation
 import UIKit
 import Intents
@@ -155,14 +153,14 @@ final class AuthorizedApplicationContext {
     
     private var applicationInForegroundDisposable: Disposable?
     
-    private var showContactsTab: Bool // MARK: Swiftgram
+    private var showContactsTab: Bool
     private var showCallsTab: Bool
     private var showCallsTabDisposable: Disposable?
     private var showNewsTab: Bool
     private var showNewsTabDisposable: Disposable?
     private var enablePostboxTransactionsDiposable: Disposable?
     
-    init(sharedApplicationContext: SharedApplicationContext, mainWindow: Window1, context: AccountContextImpl, accountManager: AccountManager<TelegramAccountManagerTypes>, showContactsTab: Bool, /* MARK: Swiftgram */ showCallsTab: Bool, reinitializedNotificationSettings: @escaping () -> Void) {
+    init(sharedApplicationContext: SharedApplicationContext, mainWindow: Window1, context: AccountContextImpl, accountManager: AccountManager<TelegramAccountManagerTypes>, showContactsTab: Bool, showCallsTab: Bool, reinitializedNotificationSettings: @escaping () -> Void) {
         self.sharedApplicationContext = sharedApplicationContext
         
         setupLegacyComponents(context: context)
@@ -172,8 +170,9 @@ final class AuthorizedApplicationContext {
         self.lockedCoveringView = LockedWindowCoveringView(theme: presentationData.theme)
         
         self.context = context
-        self.showContactsTab = showContactsTab // MARK: Swiftgram
-
+        
+        self.showContactsTab = showContactsTab
+        
         self.showCallsTab = showCallsTab
         // `context.isPremium` is the stored account peer's from the context's creation (`AccountInitialData.premium`), so
         // under `news_feed = premium` a Premium account's tab bar is built with News, not given it once the peer is read.
@@ -264,7 +263,7 @@ final class AuthorizedApplicationContext {
         }
         
         if self.rootController.rootTabController == nil {
-            self.rootController.addRootControllers(showCallsTab: self.showCallsTab, showContactsTab: self.showContactsTab, /* MARK: Swiftgram */ showNewsTab: self.showNewsTab)
+            self.rootController.addRootControllers(hidePhoneInSettings: SGSimpleSettings.shared.hidePhoneInSettings, showContactsTab: self.showContactsTab, showCallsTab: self.showCallsTab, showNewsTab: self.showNewsTab)
         }
         if let tabsController = self.rootController.viewControllers.first as? TabBarController, !tabsController.controllers.isEmpty, tabsController.selectedIndex >= 0 {
             let controller = tabsController.controllers[tabsController.selectedIndex]
@@ -272,6 +271,7 @@ final class AuthorizedApplicationContext {
             |> map { $0 && $1 }
             |> filter { $0 }
             |> take(1)
+            |> timeout(6.0, queue: Queue.mainQueue(), alternate: .single(true))
             self.isReady.set(combinedReady)
         } else {
             self.isReady.set(.single(true))
@@ -777,10 +777,7 @@ final class AuthorizedApplicationContext {
                     } else {
                         actions = [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]
                     }
-                    // MARK: Swiftgram
-                    let sgText = isDropAuth ? "AuthorizationError.Notice".i18n(presentationData.strings.baseLanguageCode) + "\n" + "AuthorizationError.PossibleReasons".i18n(presentationData.strings.baseLanguageCode) + "\n\n\(text)"  : text
-                    let controller = textAlertController(context: strongSelf.context, title: nil, text: sgText, actions: actions)
-                    //
+                    let controller = textAlertController(context: strongSelf.context, title: nil, text: text, actions: actions)
                     (strongSelf.rootController.viewControllers.last as? ViewController)?.present(controller, in: .window(.root))
                 }
             }
@@ -820,7 +817,6 @@ final class AuthorizedApplicationContext {
             }
         })
         
-        // MARK: Swiftgram
         let showCallsTabSignal = context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.callListSettings])
         |> map { sharedData -> (Bool, Bool) in
             var showCallsTabValue = CallListSettings.defaultSettings.showTab
@@ -843,11 +839,10 @@ final class AuthorizedApplicationContext {
                     strongSelf.showContactsTab = showContactsTabValue
                 }
                 if needControllersUpdate {
-                    strongSelf.rootController.updateRootControllers(showCallsTab: showCallsTabValue, showContactsTab: showContactsTabValue, /* MARK: Swiftgram */ showNewsTab: strongSelf.showNewsTab)
+                    strongSelf.rootController.updateRootControllers(showContactsTab: showContactsTabValue, showCallsTab: showCallsTabValue, showNewsTab: strongSelf.showNewsTab)
                 }
             }
         })
-        //
 
         // `news_feed = premium` follows the account's Premium status too: the tab comes and goes with a subscription.
         let isPremiumSignal = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
@@ -865,7 +860,7 @@ final class AuthorizedApplicationContext {
                 return
             }
             self.showNewsTab = value
-            self.rootController.updateRootControllers(showCallsTab: self.showCallsTab, showContactsTab: self.showContactsTab, /* MARK: Swiftgram */ showNewsTab: value)
+            self.rootController.updateRootControllers(showContactsTab: self.showContactsTab, showCallsTab: self.showCallsTab, showNewsTab: value)
         })
         
         self.rootController.setForceInCallStatusBar((self.context.sharedContext as! SharedAccountContextImpl).currentCallStatusBarNode)

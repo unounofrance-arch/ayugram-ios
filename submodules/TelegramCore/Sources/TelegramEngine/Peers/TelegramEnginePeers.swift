@@ -140,10 +140,27 @@ public extension TelegramEngine {
     }
 
     final class Peers {
+        public func ayuAccountServerPresence() -> Signal<EnginePeer.Presence?, NoError> {
+            return self.account.network.request(Api.functions.users.getUsers(id: [.inputUserSelf]))
+            |> map { users -> EnginePeer.Presence? in
+                guard let user = users.first, case let .user(data) = user, let status = data.status else { return nil }
+                if case .userStatusEmpty = status { return nil }
+                let presence = TelegramUserPresence(apiStatus: status)
+                return EnginePeer.Presence(presence)
+            }
+            |> `catch` { _ in .single(nil) }
+        }
+
         private let account: Account
 
         init(account: Account) {
             self.account = account
+        }
+
+        /// Shows a user's exact last seen time hidden only by this account's own setting:
+        /// through another logged-in account, or by opening the setting for one request.
+        public func ayuPeekOnline(peerId: EnginePeer.Id, bridges: [TelegramEngine]) -> Signal<AyuPeekOnlineResult, NoError> {
+            return _internal_ayuPeekOnline(account: self.account, peerId: peerId, bridges: bridges.map { $0.account })
         }
 
         public func addressNameAvailability(domain: AddressNameDomain, name: String) -> Signal<AddressNameAvailability, NoError> {

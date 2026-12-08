@@ -1,4 +1,5 @@
 import Foundation
+import SGSimpleSettings
 import UIKit
 import AsyncDisplayKit
 import Display
@@ -201,6 +202,10 @@ public final class ChatEmptyNodeGreetingChatContent: ASDisplayNode, ChatEmptyNod
             let sticker: Signal<TelegramMediaFile?, NoError>
             if let customStickerFile {
                 sticker = .single(customStickerFile)
+            } else if AyuGramSettings.shared.extra.disableGreetingSticker {
+                sticker = .single(nil)
+            } else if let preloadedSticker = interfaceState.greetingData?.sticker {
+                sticker = preloadedSticker
             } else {
                 sticker = chatEmptyNodeGreetingSticker(preloaded: interfaceState.greetingData?.sticker, random: self.context.engine.stickers.randomGreetingSticker()
                 |> map { item -> TelegramMediaFile? in
@@ -258,6 +263,7 @@ public final class ChatEmptyNodeGreetingChatContent: ASDisplayNode, ChatEmptyNod
                     if isFirstTime {
                         
                     }
+                    strongSelf.stickerNode.playsWithoutLooping = true
                     strongSelf.stickerNode.updateLayout(item: item, size: stickerSize, isVisible: true, synchronousLoads: true)
                     strongSelf.stickerNode.isVisibleInGrid = true
                     strongSelf.stickerNode.updateIsPanelVisible(true)

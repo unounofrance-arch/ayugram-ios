@@ -1,6 +1,4 @@
-import SGSimpleSettings // MARK: Swiftgram
-import SGLogging // MARK: Swiftgram
-import TextFormat // MARK: Swiftgram
+import TextFormat
 import Foundation
 import NaturalLanguage
 import SwiftSignalKit
@@ -57,7 +55,6 @@ public struct ChatTranslationState: Codable, Equatable {
         try container.encode(self.isEnabled, forKey: .isEnabled)
     }
 
-    // MARK: Swiftgram
     public func withFromLang(_ fromLang: String) -> ChatTranslationState {
         return ChatTranslationState(
             baseLang: self.baseLang,
@@ -67,7 +64,6 @@ public struct ChatTranslationState: Codable, Equatable {
             isEnabled: self.isEnabled
         )
     }
-    //
     public func withToLang(_ toLang: String?) -> ChatTranslationState {
         return ChatTranslationState(
             baseLang: self.baseLang,
@@ -251,13 +247,6 @@ public func updateChatTranslationStateInteractively(engine: TelegramEngine, peer
 private let languageRecognizer = NLLanguageRecognizer()
 
 public func translateMessageIds(context: AccountContext, messageIds: [EngineMessage.Id], fromLang: String?, toLang: String, viaText: Bool = false, forQuickTranslate: Bool = false) -> Signal<Never, NoError> {
-    // MARK: Swiftgram
-    let sgBackend = SGSimpleSettings.shared.translationBackendEnum
-    var sgUseMessageIds = true
-    if viaText || !context.isPremium || sgBackend != .default {
-        sgUseMessageIds = false
-    }
-    //
     return context.account.postbox.transaction { transaction -> Signal<Never, NoError> in
         var messageDictToTranslate: [EngineMessage.Id: String] = [:]
         var messageIdsToTranslate: [EngineMessage.Id] = []
@@ -290,24 +279,31 @@ public func translateMessageIds(context: AccountContext, messageIds: [EngineMess
                         messageIdsSet.insert(messageId)
                         messageDictToTranslate[messageId] = message.text
                     }
-                } else if sgUseMessageIds, let _ = message.richText {
+                } else if let _ = message.richText {
                     if !messageIdsSet.contains(messageId) {
                         messageIdsToTranslate.append(messageId)
                         messageIdsSet.insert(messageId)
+                        messageDictToTranslate[messageId] = message.text
+                    }
+                } else if let _ = message.richText {
+                    if !messageIdsSet.contains(messageId) {
+                        messageIdsToTranslate.append(messageId)
+                        messageIdsSet.insert(messageId)
+                        messageDictToTranslate[messageId] = message.text
                     }
                 // TODO(swiftgram): Translate polls
-                } else if let _ = message.media.first(where: { $0 is TelegramMediaPoll }), sgUseMessageIds {
+                } else if let _ = message.media.first(where: { $0 is TelegramMediaPoll }), !viaText {
                     if !messageIdsSet.contains(messageId) {
                         messageIdsToTranslate.append(messageId)
                         messageIdsSet.insert(messageId)
                     }
-                } else if sgUseMessageIds, let audioTranscription = message.attributes.first(where: { $0 is AudioTranscriptionMessageAttribute }) as? AudioTranscriptionMessageAttribute, !audioTranscription.text.isEmpty && !audioTranscription.isPending {
+                } else if let audioTranscription = message.attributes.first(where: { $0 is AudioTranscriptionMessageAttribute }) as? AudioTranscriptionMessageAttribute, !audioTranscription.text.isEmpty && !audioTranscription.isPending {
                     if !messageIdsSet.contains(messageId) {
                         messageIdsToTranslate.append(messageId)
                         messageIdsSet.insert(messageId)
                     }
                 }
-            } else if sgUseMessageIds {
+            } else {
                 if !messageIdsSet.contains(messageId) {
                     messageIdsToTranslate.append(messageId)
                     messageIdsSet.insert(messageId)
@@ -325,17 +321,7 @@ public func translateMessageIds(context: AccountContext, messageIds: [EngineMess
         default:
             break
         }
-        // MARK: Swiftgram
-        let sgInputLength = messageDictToTranslate.values.reduce(0) { $0 + $1.count }
-        // MARK: Swiftgram
-        if SGSimpleSettings.shared.translatorLogsEnabled {
-            SGLogger.shared.log("Translate", "[\(sgUseMessageIds ? "Telegram" : sgBackend.rawValue)] translating \(sgInputLength) chars\(fromLang.flatMap { " from '\($0)'" } ?? "") to '\(toLang)'")
-        }
-        //
-        if !sgUseMessageIds {
-            guard !messageDictToTranslate.isEmpty else {
-                return .complete()
-            }
+        if viaText {
         return context.engine.messages.translateMessagesViaText(messagesDict: messageDictToTranslate, fromLang: fromLang, toLang: toLang, generateEntitiesFunction: { text in
             generateTextEntities(text, enabledTypes: .all)
         }, enableLocalIfPossible: enableLocalIfPossible) //context.sharedContext.immediateExperimentalUISettings.enableLocalTranslation)
@@ -345,35 +331,20 @@ public func translateMessageIds(context: AccountContext, messageIds: [EngineMess
         } else {
         if forQuickTranslate && messageIdsToTranslate.isEmpty { return .complete() } // Otherwise Telegram's API will return .never()
         return context.engine.messages.translateMessages(messageIds: messageIdsToTranslate, fromLang: fromLang, toLang: toLang, enableLocalIfPossible: enableLocalIfPossible)
-        |> `catch` { error -> Signal<Never, NoError> in
-            // MARK: Swiftgram
-            if SGSimpleSettings.shared.translatorLogsEnabled {
-                SGLogger.shared.log("Translate", "[\(sgBackend.rawValue)] error translating \(sgInputLength) chars\(fromLang.flatMap { " from '\($0)'" } ?? "") to '\(toLang)', error: \(error)")
-                SGLogger.shared.log("Translate", "[\(SGSimpleSettings.TranslationBackend.gtranslate.rawValue)] attempting GTranslate fallback for \(sgInputLength) chars\(fromLang.flatMap { " from '\($0)'" } ?? "") to '\(toLang)'")
-            }
-            //
-            guard !messageDictToTranslate.isEmpty else {
-                return .complete()
-            }
-            return context.engine.messages.translateMessagesViaText(messagesDict: messageDictToTranslate, fromLang: fromLang, toLang: toLang, generateEntitiesFunction: { text in
-                generateTextEntities(text, enabledTypes: .all)
-            }, enableLocalIfPossible: false, forceGTranslate: true)
-            |> `catch` { _ -> Signal<Never, NoError> in
-                return .complete()
-            }
+        |> `catch` { _ -> Signal<Never, NoError> in
+            return translateMessageIds(context: context, messageIds: messageIdsToTranslate, fromLang: fromLang, toLang: toLang, viaText: true, forQuickTranslate: forQuickTranslate)
         }
         }
-        //
     } |> switchToLatest
 }
 
-public func chatTranslationState(context: AccountContext, peerId: EnginePeer.Id, threadId: Int64?, forcePredict: Bool = false /* MARK: Swiftgram */) -> Signal<ChatTranslationState?, NoError> {
+public func chatTranslationState(context: AccountContext, peerId: EnginePeer.Id, threadId: Int64?, forcePredict: Bool = false) -> Signal<ChatTranslationState?, NoError> {
     let sharesPeerChoice = context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId))
     |> map { peer -> Bool in
         return chatTranslationSharesPeerChoice(peer: peer)
     }
     
-    return chatTranslationLocationState(context: context, peerId: peerId, threadId: threadId, forcePredict: forcePredict) // MARK: Swiftgram
+    return chatTranslationLocationState(context: context, peerId: peerId, threadId: threadId, forcePredict: forcePredict)
     |> mapToSignal { state -> Signal<ChatTranslationState?, NoError> in
         guard let state else {
             return .single(nil)
@@ -393,7 +364,7 @@ public func chatTranslationState(context: AccountContext, peerId: EnginePeer.Id,
     |> distinctUntilChanged
 }
 
-private func chatTranslationLocationState(context: AccountContext, peerId: EnginePeer.Id, threadId: Int64?, forcePredict: Bool /* MARK: Swiftgram */) -> Signal<ChatTranslationState?, NoError> {
+private func chatTranslationLocationState(context: AccountContext, peerId: EnginePeer.Id, threadId: Int64?, forcePredict: Bool = false) -> Signal<ChatTranslationState?, NoError> {
     if peerId.id == EnginePeer.Id.Id._internalFromInt64Value(777000) {
         return .single(nil)
     }
@@ -425,7 +396,7 @@ private func chatTranslationLocationState(context: AccountContext, peerId: Engin
             context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.AutoTranslateEnabled(id: peerId))
         )
         |> mapToSignal { settings, autoTranslateEnabled in
-            if !settings.translateChats && !autoTranslateEnabled && !forcePredict { // MARK: Swiftgram
+            if !settings.translateChats && !autoTranslateEnabled && !forcePredict {
                 return .single(nil)
             }
             
@@ -443,7 +414,7 @@ private func chatTranslationLocationState(context: AccountContext, peerId: Engin
             |> mapToSignal { cached in
                 let currentTime = Int32(CFAbsoluteTimeGetCurrent() + kCFAbsoluteTimeIntervalSince1970)
                 if let cached, let timestamp = cached.timestamp, cached.baseLang == baseLang && currentTime - timestamp < 60 * 60 {
-                    if !dontTranslateLanguages.contains(cached.fromLang) || forcePredict { // MARK: Swiftgram
+                    if !dontTranslateLanguages.contains(cached.fromLang) || forcePredict {
                         return .single(cached)
                     } else {
                         return .single(nil)
@@ -554,7 +525,7 @@ private func chatTranslationLocationState(context: AccountContext, peerId: Engin
                                 isEnabled: isEnabled
                             )
                             let _ = updateChatTranslationState(engine: context.engine, peerId: peerId, threadId: threadId, state: state).start()
-                            if !dontTranslateLanguages.contains(fromLang) || forcePredict { // MARK: Swiftgram
+                            if !dontTranslateLanguages.contains(fromLang) || forcePredict {
                                 return state
                             } else {
                                 return nil

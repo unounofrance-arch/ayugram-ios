@@ -1,4 +1,90 @@
-"Telescope.PaidMediaConflict" = "Round videos cannot be sold as paid media. Turn off “Send as Round Video” or remove the media price, then try again.";
+// AyuGram
+"Ayu.SupportSection" = "Support";
+"Ayu.SupportChannel" = "Updates channel";
+"Ayu.SupportDeveloper" = "Contact the developer";
+"Ayu.SessionLog" = "AyuGram log";
+"Ayu.SessionLogEmpty" = "The log is empty so far.";
+"Ayu.CheckUpdates" = "Check for updates";
+"Ayu.UpToDate" = "You have the latest version.";
+"Ayu.UpdateAvailable" = "Update available";
+"Ayu.UpdateAvailableInfo" = "Version %@ is out. Open the channel to download it.";
+"Ayu.UpdateIgnore" = "Ignore";
+"Ayu.UpdateOpen" = "Update";
+"Ayu.NotificationsSection" = "Notifications";
+"Ayu.BarkSetUp" = "Set Up Bark Notifications";
+"Ayu.BarkConnected" = "Bark Notifications: On";
+"Ayu.BarkFooter" = "A sideloaded app gets no notifications from Apple. Install Bark from the App Store, copy your key from it and paste it here. New messages then arrive through the AyuGram relay as Bark notifications.";
+"Ayu.BarkPrompt" = "Paste your Bark key or the link from the Bark app. Leave it empty to turn notifications off.";
+"Ayu.BarkEnabled" = "Done. New messages will arrive as Bark notifications while AyuGram is closed.";
+"Ayu.BarkDisabled" = "Bark notifications are off.";
+"Ayu.BarkInvalid" = "This is not a Bark key. In Bark, copy the address https://api.day.app/… from its main screen, not the Device Token.";
+"Ayu.BarkFailed" = "Telegram did not accept the subscription: %@";
+"Ayu.BarkFixTitle" = "Fix notifications";
+"Ayu.BarkFixInstall" = "Install Bark from App Store";
+"Ayu.BarkFixConnect" = "Connect Bark to get notifications";
+"Ayu.BarkEnterKey" = "Enter Key";
+"Ayu.BarkHowTo" = "1. Install Bark from the App Store and open it.\n2. Copy the address https://api.day.app/… from its main screen.\n3. Come back, tap “Enter Key” and paste it.";
+"Ayu.ExportChat" = "Export Chat";
+"Ayu.ExportChatMedia" = "The whole chat is saved as an archive that Telegram can import. Include photos, videos, voice messages and files? Downloading them can take a long time.";
+"Ayu.ExportChatWithMedia" = "With Media";
+"Ayu.ExportChatTextOnly" = "Text Only";
+"Ayu.ExportChatLoading" = "Loading messages: %@";
+"Ayu.ExportChatDownloading" = "Downloading media: %@";
+"Ayu.ExportChatSaving" = "Creating archive…";
+"Ayu.ExportChatEmpty" = "There are no messages to export.";
+"Ayu.ChatTransferSection" = "Chat Transfer";
+"Ayu.ImportChat" = "Import Chat";
+"Ayu.ImportChatFooter" = "Import a chat exported from WhatsApp, LINE, KakaoTalk or with “Export Chat” in AyuGram (ZIP or TXT file) into one of your chats.";
+"Ayu.ImportChatInvalid" = "This file is not a supported chat export.";
+"Ayu.HistorySaveAudio" = "Save audio";
+"Ayu.HistorySaveMedia" = "Keep photos and files";
+"Ayu.HistoryDeleteEntry" = "Delete from history";
+"Ayu.DeletedChats" = "Deleted Chats";
+"Ayu.DeletedChatsInfo" = "Chats whose whole history was deleted. What AyuGram kept of them is never removed automatically.";
+"Ayu.DeletedChatSave" = "Save as Archive";
+"Ayu.DeletedChatRemove" = "Remove from List";
+"Ayu.DeletedChatDelete" = "Delete Kept Messages";
+"Ayu.HistorySubtitle" = "Deleted and edited messages from your chosen chats, kept only on this device.";
+"Ayu.HistoryAll" = "All";
+"Ayu.HistoryEdited" = "Edited";
+"Ayu.HistoryNow" = "Now";
+"Ayu.HistoryShowMessage" = "Show in chat";
+"Ayu.HistoryOpenChat" = "Open chat";
+"Ayu.HistoryStopSaving" = "Stop saving this chat";
+"Ayu.HistoryNoChats" = "Choose chats to keep history for. Nothing is saved until you add at least one.";
+"Ayu.HistoryEmptyInfo" = "Deleted and edited messages will appear here.";
+"Ayu.AddAccountHelp" = "You can add up to 500 accounts with different phone numbers.";
+"Ayu.HeroGhostOn" = "Ghost Mode is on";
+"Ayu.HeroGhostOff" = "Ghost Mode is off";
+"Ayu.HeroHidden" = "Hidden: %@ of %@";
+"Ayu.GhostSubtitle" = "Online, reading, typing, recording, uploading and stories";
+"Ayu.GhostFooter" = "Ghost Mode enables every switch below and keeps their own values for later.";
+"Ayu.HideSection" = "What to hide";
+"Ayu.BehaviorSection" = "Behavior";
+"Ayu.OfflineAfterSending" = "Offline after sending";
+"Ayu.OfflineAfterSendingInfo" = "Report offline right after each sent message";
+"Ayu.ReadOnSend" = "Read chat when replying";
+"Ayu.ReadOnSendInfo" = "A sent message marks that chat as read";
+"Ayu.QuickToggle" = "Ghost toggle in Chats tab";
+"Ayu.QuickToggleInfo" = "Long-press the Chats tab to turn Ghost Mode on or off quickly.";
+"Ayu.ContentSection" = "Content";
+"Ayu.IgnoreProtection" = "Ignore content protection";
+"Ayu.IgnoreProtectionInfo" = "Save, copy and forward from protected chats";
+"Ayu.AllowScreenshots" = "Allow screenshots";
+"Ayu.AllowScreenshotsInfo" = "Protected and secret chats appear in screenshots and recordings";
+"Ayu.ContentFooter" = "Messages from protected chats are forwarded as copies without the author; media is uploaded again. The screenshot setting applies to newly opened screens.";
+"Ayu.SaveDeletedInfo" = "Kept in every chat; selected chats are also listed in Message history";
+"Ayu.OpenHistory" = "Open history";
+"Ayu.ClientSection" = "Client";
+"Ayu.LocalPremiumInfo" = "Premium emoji and statuses on this device only";
+"Ayu.GhostEnable" = "Enable Ghost Mode";
+"Ayu.GhostDisable" = "Disable Ghost Mode";
+"Ayu.GhostEnabledToast" = "Ghost Mode enabled";
+"Ayu.GhostDisabledToast" = "Ghost Mode disabled";
+"Ayu.ChatListBackground" = "Chat list background";
+"Ayu.ConversationBackground" = "Chat background";
+"Ayu.ChooseVideo" = "Choose video";
+"Ayu.ShowBackground" = "Show background";
 
 "Settings.ContentSettings" = "Content Settings";
 
@@ -147,19 +233,13 @@
 "Settings.DefaultEmojisFirst" = "Standard emojis first";
 "Settings.DefaultEmojisFirst.Notice" = "Show standard emojis before premium in emoji keyboard";
 
-"Chat.Created.Label" = "created";
-"Chat.Created.Copied" = "Creation date copied";
-/* Joined a chat. "joined Swiftgram Chat" */
-"Chat.JoinedDateTitle" = "joined %@";
-"Chat.JoinedDate.Copied" = "Join date copied";
-/* Date when user registered in Telegram. Will be shown like "Registered\n24 May 2016" */
-"Chat.RegDate" = "registered";
-"Chat.RegDate.Copied" = "Registration date copied";
+/* Date when chat was created. "created: 24 May 2016" */
+"Chat.Created" = "created: %@";
 
-"Chat.ID" = "id";
-"Chat.ID.Copy" = "Copy ID";
-"Chat.ID.Copied" = "ID copied";
-"Chat.DataCenter.LearnMore" = "Learn more about Telegram Data Centers";
+/* Date when user joined the chat. "Joined Swiftgram Chat" */
+"Chat.JoinedDateTitle" = "Joined %@";
+/* Date when user registered in Telegram. Will be shown like "Registered\n24 May 2016" */
+"Chat.RegDate" = "Registered";
 
 "Settings.messageDoubleTapActionOutgoingEdit" = "Double-tap to edit message";
 
@@ -186,9 +266,6 @@
 
 "Settings.swipeForVideoPIP" = "Video PIP with Swipe";
 "Settings.swipeForVideoPIP.Notice" = "If enabled, swiping video will open it in Picture-in-Picture mode.";
-"Settings.videoControlsInFooter" = "Bottom Video Controls";
-"Settings.CombinedMediaViewer" = "Combined Media Viewer";
-"Settings.CombinedMediaViewer.Notice" = "Swipe between photos, videos and GIFs together when opening media in a chat.";
 
 "SessionBackup.Title" = "Accounts Backup";
 "SessionBackup.Sessions.Title" = "Sessions";
@@ -208,9 +285,6 @@
 "SessionBackup.RemoveFromApp.Title" = "Remove account from App?";
 "SessionBackup.RemoveFromApp.Text" = "%@ session WILL BE REMOVED from Swiftgram! Session will remain active, so you can restore it later.";
 "SessionBackup.Notice" = "Sessions are encrypted and stored in the device Keychain. Sessions never leave your device.\n\nIMPORTANT: To restore sessions on a new device or after an OS reset, you MUST enable encrypted backups, otherwise Keychain won't be transfered.\n\nNOTE: Sessions may still be revoked by Telegram or from another device.";
-
-"AuthorizationError.Notice" = "Telegram logged out current session.";
-"AuthorizationError.PossibleReasons" = "Telegram does not provide the reason, but it may happen due to frequent IP/VPN change or session termination from another device.";
 
 "MessageFilter.Title" = "Message Filter";
 "MessageFilter.SubTitle" = "Remove distractions and reduce visibility of messages containing keywords below.\nKeywords are case-sensitive.";
@@ -291,4 +365,70 @@
 "Settings.NY.Style.snow" = "Snow";
 "Settings.NY.Style.lightning" = "Lightning";
 "Settings.NY.Notice" = "Available for a limited time only!";
-"Settings.HideAccountInNotifications" = "Hide Account in Notifications";
+
+"Ayu.Ghost" = "Ghost mode";
+"Ayu.HideRead" = "Hide read receipts";
+"Ayu.HideOnline" = "Hide online status";
+"Ayu.HideTyping" = "Hide typing";
+"Ayu.HideRecording" = "Hide recording";
+"Ayu.HideUploading" = "Hide uploads";
+"Ayu.HideStories" = "Hide story views";
+"Ayu.History" = "Message history";
+"Ayu.SaveDeleted" = "Save deleted messages";
+"Ayu.ClearHistory" = "Clear history";
+"Ayu.EmptyHistory" = "No history yet";
+"Ayu.SaveMedia" = "Save cached media";
+"Ayu.BeforeEdit" = "Before edit";
+"Ayu.Deleted" = "Deleted";
+"Ayu.ServerPresence" = "On the server: %@";
+"Ayu.ServerUnavailable" = "Server status unavailable";
+"Ayu.SendReadReceipt" = "Send read receipt";
+"Ayu.ViewWithoutReceipt" = "View without a receipt";
+"Ayu.ReportPhotoView" = "Report photo view";
+"Ayu.View" = "View";
+"Ayu.SendReceipt" = "Send";
+"Ayu.ReceiptSent" = "Receipt sent";
+"Ayu.ReceiptError" = "Could not send the receipt. Check your connection and try again.";
+"Ayu.IconChangeUnavailable" = "Your choice is saved in the app. iOS could not change the Home Screen icon.";
+"Ayu.LocalPremium" = "Local Premium";
+"Ayu.LocalOnly" = "Only on this device";
+"Ayu.HistoryInfo" = "Selected chats only. Cached photos and text, 30 days, up to 200 entries. Secret chats and one-time media are excluded.";
+"Ayu.ReadWarning" = "Send a read receipt for this chat up to this message?";
+"Ayu.ViewWarning" = "Send a view receipt and start the disappearing media timer?";
+"Ayu.SilentSending" = "Send without sound";
+"Ayu.SilentNever" = "Never";
+"Ayu.SilentInGhost" = "In Ghost Mode";
+"Ayu.SilentAlways" = "Always";
+"Ayu.ScheduleInGhost" = "Send as scheduled";
+"Ayu.ScheduleInGhostInfo" = "In Ghost Mode messages go out as scheduled in 12 seconds, so you never appear online";
+"Ayu.ChatsSection" = "Chats";
+"Ayu.DisableAds" = "Hide sponsored messages";
+"Ayu.DisableLinkWarning" = "No warning for hidden links";
+"Ayu.DisableGreeting" = "No greeting sticker";
+"Ayu.DimDeleted" = "Translucent deleted messages";
+"Ayu.RepeatMessage" = "Repeat in message menu";
+"Ayu.Repeat" = "Repeat";
+"Ayu.ConfirmStickers" = "Confirm sending stickers";
+"Ayu.ConfirmGifs" = "Confirm sending GIFs";
+"Ayu.ConfirmSticker" = "Send this sticker?";
+"Ayu.ConfirmGif" = "Send this GIF?";
+"Ayu.Send" = "Send";
+"Ayu.ImportLocally" = "Import locally";
+"Ayu.ImportLocallyInfo" = "You can import the chat on this device only: the messages appear in this chat for you alone and are not sent to Telegram.";
+"Ayu.ImportLocallyDone" = "Imported messages: %@. They are visible only on this device.";
+"Ayu.ViewDeleted" = "View deleted messages";
+"Ayu.DeletedSectionUsers" = "Private chats";
+"Ayu.DeletedSectionGroups" = "Groups";
+"Ayu.DeletedSectionChannels" = "Channels";
+"Ayu.DeletedSearch" = "Search by chat, username or text";
+"Ayu.DeletedSearchText" = "Search in deleted messages";
+"Ayu.DeletedSearchEmpty" = "Nothing found.";
+"Ayu.ViewDeletedInfo" = "Chats with deleted messages kept on this device. Open one to read its deleted messages or the whole chat.";
+"Ayu.ViewDeletedEmpty" = "No deleted messages yet.";
+"Ayu.ConfirmReadReceipt" = "Confirm read receipts";
+"Ayu.ReportMediaView" = "Report view";
+"Ayu.PeekOnline" = "Peek online";
+"Ayu.PeekOnlineVia" = "Peeked via %@";
+"Ayu.PeekOnlineDone" = "Peeked: last seen time shown";
+"Ayu.PeekOnlineVisible" = "Last seen time is already visible";
+"Ayu.PeekOnlineHidden" = "This user hides last seen time, it cannot be peeked";

@@ -325,15 +325,10 @@ extension ReplayContext {
     }
     
     func applyDeleteMessagesWithGlobalIds(_ ids: [Int32]) {
-        // An id that names no stored message names no chat: the counters that could count it are forgotten.
-        let attributed = transaction.messageIdsForGlobalIds(ids).count
-        var resourceIds: [MediaResourceId] = []
-        transaction.deleteMessagesWithGlobalIds(ids, forEachMedia: { media in
-            addMessageMediaResourceIdsToRemove(media: media, resourceIds: &resourceIds)
-        })
-        if !resourceIds.isEmpty {
-            let _ = mediaBox.removeCachedResources(Array(Set(resourceIds)), force: true).start()
-        }
+        let restored = ayuGramRestoreNotifiedMessages(transaction: transaction, globalIds: ids)
+        let resolvedIds = Array(Set(transaction.messageIdsForGlobalIds(ids) + restored))
+        ayuGramLogDeletion(transaction: transaction, source: "private/group", ids: resolvedIds, unresolved: max(0, ids.count - resolvedIds.count))
+        ayuGramDeleteRemoteMessages(transaction: transaction, mediaBox: mediaBox, ids: resolvedIds)
         deletedMessageIds.append(contentsOf: ids.map { .global($0) })
         if attributed < Set(ids).count {
             forgetMessageCountersOfUnattributedIds(transaction: transaction)
@@ -341,7 +336,9 @@ extension ReplayContext {
     }
     
     func applyDeleteMessages(_ ids: [MessageId]) {
-        _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, manualAddMessageThreadStatsDifference: { id, add, remove in
+        ayuGramRestoreNotifiedMessages(transaction: transaction, ids: ids)
+        ayuGramLogDeletion(transaction: transaction, source: "channel", ids: ids)
+        ayuGramDeleteRemoteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, manualAddMessageThreadStatsDifference: { id, add, remove in
             self.addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
         })
         deletedMessageIds.append(contentsOf: ids.map { .messageId($0) })
@@ -361,6 +358,7 @@ extension ReplayContext {
     }
     
     func applyEditMessage(_ id: MessageId, _ message: StoreMessage) {
+        let ayuEdit = ayuGramRecordEdit(transaction: transaction, mediaBox: mediaBox, id: id, updated: message)
         var generatedEvent: (reactionAuthor: Peer, reaction: MessageReaction.Reaction, message: Message, timestamp: Int32)?
         transaction.updateMessage(id, update: { previousMessage in
             let peers: [PeerId:Peer] = previousMessage.peers.reduce([:], { current, value in
@@ -373,7 +371,7 @@ extension ReplayContext {
                 generatedEvent = reactionGeneratedEvent(previousMessage.reactionsAttribute, message.reactionsAttribute, message: message, transaction: transaction)
             }
 
-            return .update(mergedServerMessageUpdate(previous: previousMessage, updated: message))
+            return .update(mergedServerMessageUpdate(previous: previousMessage, updated: message, ayuEdit: ayuEdit))
         })
         // A fetch in flight may be bringing the message with its old content, over the edited one or, with none stored
         // here, instead of it; it stores this edit in its place (Postbox's record of recent edits,

@@ -1,4 +1,5 @@
-import SGInputToolbar // MARK: Swiftgram
+// MARK: Swiftgram
+import SGInputToolbar
 import SwiftUI
 import SGSimpleSettings
 
@@ -327,11 +328,9 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
 
     private let hapticFeedback = HapticFeedback()
     
-    //    private var toolbarHostingController: UIViewController? //Any? //  UIHostingController<ChatToolbarView>?
     // MARK: Swiftgram
+    //    private var toolbarHostingController: UIViewController? //Any? //  UIHostingController<ChatToolbarView>?
     private var toolbarNode: ASDisplayNode?
-    private var sgToolbarFormatting = false
-    //
 
     public var inputTextState: ChatTextInputState {
         if let textInputNode = self.textInputNode {
@@ -622,7 +621,8 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
         )
         self.inputMediaInteraction?.forceTheme = presentationInterfaceState.theme
         
-        self.initToolbarIfNeeded(context: context) // MARK: Swiftgram
+        // MARK: Swiftgram
+        self.initToolbarIfNeeded(context: context)
     }
 
     public var sendPressed: ((NSAttributedString?) -> Void)?
@@ -899,7 +899,6 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
     }
 
     public func updateLayout(width: CGFloat, leftInset: CGFloat, rightInset: CGFloat, bottomInset: CGFloat, keyboardHeight: CGFloat, additionalSideInsets: UIEdgeInsets, textFieldMaxHeight: CGFloat, availableHeight: CGFloat, isSecondary: Bool, transition: ContainedViewLayoutTransition, interfaceState: ChatPresentationInterfaceState, metrics: LayoutMetrics, isMediaInputExpanded: Bool) -> CGFloat {
-        self.toolbarNode?.view.overrideUserInterfaceStyle = interfaceState.theme.overallDarkAppearance ? .dark : .light // MARK: Swiftgram
         let hadLayout = self.validLayout != nil
         let previousLayout = self.validLayout
         self.validLayout = (width: width, leftInset: leftInset, rightInset: rightInset, bottomInset: bottomInset, keyboardHeight: keyboardHeight, additionalSideInsets: additionalSideInsets, textFieldMaxHeight: textFieldMaxHeight, availableHeight: availableHeight, metrics: metrics, isSecondary: isSecondary)
@@ -2183,21 +2182,21 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
     @objc func formatAttributesBold(_ sender: Any) {
         self.inputMenu.back()
         self.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-            return (chatTextInputAddFormattingAttribute(self.sgToolbarFormatting ? sgChatTextInputStateSelectingLastWordIfIdle(current) : current, attribute: ChatTextInputAttributes.bold, value: nil), inputMode) // MARK: Swiftgram
+            return (chatTextInputAddFormattingAttribute(current, attribute: ChatTextInputAttributes.bold, value: nil), inputMode)
         }
     }
 
     @objc func formatAttributesItalic(_ sender: Any) {
         self.inputMenu.back()
         self.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-            return (chatTextInputAddFormattingAttribute(self.sgToolbarFormatting ? sgChatTextInputStateSelectingLastWordIfIdle(current) : current, attribute: ChatTextInputAttributes.italic, value: nil), inputMode) // MARK: Swiftgram
+            return (chatTextInputAddFormattingAttribute(current, attribute: ChatTextInputAttributes.italic, value: nil), inputMode)
         }
     }
 
     @objc func formatAttributesMonospace(_ sender: Any) {
         self.inputMenu.back()
         self.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-            return (chatTextInputAddFormattingAttribute(self.sgToolbarFormatting ? sgChatTextInputStateSelectingLastWordIfIdle(current) : current, attribute: ChatTextInputAttributes.monospace, value: nil), inputMode) // MARK: Swiftgram
+            return (chatTextInputAddFormattingAttribute(current, attribute: ChatTextInputAttributes.monospace, value: nil), inputMode)
         }
     }
 
@@ -2213,14 +2212,14 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
     @objc func formatAttributesStrikethrough(_ sender: Any) {
         self.inputMenu.back()
         self.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-            return (chatTextInputAddFormattingAttribute(self.sgToolbarFormatting ? sgChatTextInputStateSelectingLastWordIfIdle(current) : current, attribute: ChatTextInputAttributes.strikethrough, value: nil), inputMode) // MARK: Swiftgram
+            return (chatTextInputAddFormattingAttribute(current, attribute: ChatTextInputAttributes.strikethrough, value: nil), inputMode)
         }
     }
 
     @objc func formatAttributesUnderline(_ sender: Any) {
         self.inputMenu.back()
         self.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-            return (chatTextInputAddFormattingAttribute(self.sgToolbarFormatting ? sgChatTextInputStateSelectingLastWordIfIdle(current) : current, attribute: ChatTextInputAttributes.underline, value: nil), inputMode) // MARK: Swiftgram
+            return (chatTextInputAddFormattingAttribute(current, attribute: ChatTextInputAttributes.underline, value: nil), inputMode)
         }
     }
 
@@ -2237,7 +2236,7 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
         }
 
         self.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-            return (chatTextInputAddFormattingAttribute(self.sgToolbarFormatting ? sgChatTextInputStateSelectingLastWordIfIdle(current) : current, attribute: ChatTextInputAttributes.spoiler, value: nil), inputMode) // MARK: Swiftgram
+            return (chatTextInputAddFormattingAttribute(current, attribute: ChatTextInputAttributes.spoiler, value: nil), inputMode)
         }
 
         self.updateSpoilersRevealed(animated: animated)
@@ -2247,7 +2246,7 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
         self.inputMenu.back()
 
         self.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-            return (chatTextInputAddFormattingAttribute(self.sgToolbarFormatting ? sgChatTextInputStateSelectingLastWordIfIdle(current) : current, attribute: ChatTextInputAttributes.block, value: ChatTextInputTextQuoteAttribute(kind: .quote, isCollapsed: false)), inputMode) // MARK: Swiftgram
+            return (chatTextInputAddFormattingAttribute(current, attribute: ChatTextInputAttributes.block, value: ChatTextInputTextQuoteAttribute(kind: .quote, isCollapsed: false)), inputMode)
         }
     }
 
@@ -2255,7 +2254,7 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
         self.inputMenu.back()
 
         self.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-            return (chatTextInputAddFormattingAttribute(self.sgToolbarFormatting ? sgChatTextInputStateSelectingLastWordIfIdle(current) : current, attribute: ChatTextInputAttributes.block, value: ChatTextInputTextQuoteAttribute(kind: .code(language: nil), isCollapsed: false)), inputMode) // MARK: Swiftgram
+            return (chatTextInputAddFormattingAttribute(current, attribute: ChatTextInputAttributes.block, value: ChatTextInputTextQuoteAttribute(kind: .code(language: nil), isCollapsed: false)), inputMode)
         }
     }
 
@@ -2435,51 +2434,71 @@ extension AttachmentTextInputPanelNode {
         guard context.sharedContext.immediateSGStatus.status > 1 else { return }
         guard self.toolbarNode == nil else { return }
         let toolbarView = ChatToolbarView(
-            showsDateAction: true,
-            showNewLine: .constant(true), //.constant(self.sendWithReturnKey)
-            hasInputSelection: { [weak self] in
-                return (self?.textInputNode?.selectedRange.length ?? 0) > 0
-            },
-            onAction: { [weak self] action in
+            onQuote: { [weak self] in
                 guard let strongSelf = self else { return }
-                strongSelf.sgToolbarFormatting = true
-                defer { strongSelf.sgToolbarFormatting = false }
-                switch action {
-                case .quote:
-                    strongSelf.formatAttributesQuote(strongSelf)
-                case .spoiler:
-                    strongSelf.formatAttributesSpoiler(strongSelf)
-                case .bold:
-                    strongSelf.formatAttributesBold(strongSelf)
-                case .italic:
-                    strongSelf.formatAttributesItalic(strongSelf)
-                case .date:
-                    strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                    strongSelf.interfaceInteraction?.openDateEditing()
-                case .monospace:
-                    strongSelf.formatAttributesMonospace(strongSelf)
-                case .link:
-                    strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                    strongSelf.formatAttributesLink(strongSelf)
-                case .underline:
-                    strongSelf.formatAttributesUnderline(strongSelf)
-                case .strikethrough:
-                    strongSelf.formatAttributesStrikethrough(strongSelf)
-                case .code:
-                    strongSelf.formatAttributesCodeBlock(strongSelf)
-                case .newLine:
-                    strongSelf.interfaceInteraction?.sgSetNewLine()
-                case .clearFormatting:
-                    strongSelf.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-                        return (chatTextInputAddFormattingAttribute(forceRemoveAll: true, current, attribute: ChatTextInputAttributes.allAttributes[0], value: nil), inputMode)
-                    }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.formatAttributesQuote(strongSelf)
+            },
+            onSpoiler: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.formatAttributesSpoiler(strongSelf)
+            },
+            onBold: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.formatAttributesBold(strongSelf)
+            },
+            onItalic: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.formatAttributesItalic(strongSelf)
+            },
+            onDate: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.interfaceInteraction?.openDateEditing()
+            },
+            onMonospace: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.formatAttributesMonospace(strongSelf)
+            },
+            onLink: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.formatAttributesLink(self!)
+            },
+            onStrikethrough: { [weak self]
+                in guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.formatAttributesStrikethrough(strongSelf)
+            },
+            onUnderline: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.formatAttributesUnderline(strongSelf)
+            },
+            onCode: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
+                strongSelf.formatAttributesCodeBlock(strongSelf)
+            },
+            onNewLine: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.sgSetNewLine()
+            },
+            // TODO(swiftgram): Binding
+            showNewLine: .constant(true), //.constant(self.sendWithReturnKey)
+            onClearFormatting: { [weak self] in
+                guard let strongSelf = self else { return }
+                strongSelf.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
+                    return (chatTextInputAddFormattingAttribute(forceRemoveAll: true, current, attribute: ChatTextInputAttributes.allAttributes[0], value: nil), inputMode)
                 }
             }
         )
         let toolbarHostingController = UIHostingController(rootView: toolbarView)
         toolbarHostingController.view.backgroundColor = .clear
-        let theme = self.presentationInterfaceState?.theme ?? context.sharedContext.currentPresentationData.with { $0 }.theme
-        toolbarHostingController.view.overrideUserInterfaceStyle = theme.overallDarkAppearance ? .dark : .light
         let toolbarNode = ASDisplayNode { toolbarHostingController.view }
         self.toolbarNode = toolbarNode
         // assigning toolbarHostingController bugs responsivness and overrides layout
@@ -2506,4 +2525,3 @@ extension AttachmentTextInputPanelNode {
         return toolbarHeight + toolbarSpacing
     }
 }
-//

@@ -1,4 +1,4 @@
-import SGStrings // MARK: Swiftgram
+import SGStrings
 import Foundation
 import Foundation
 import UIKit
@@ -2276,7 +2276,8 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                                 } else {
                                     buttonText = strings.Premium_SubscribeFor(state?.price ?? "–").string
                                 }
-                                buttonText = i18n("Common.OpenTelegram", strings.baseLanguageCode) // MARK: Swiftgram
+                                // MARK: Swiftgram
+                                buttonText = i18n("Common.OpenTelegram", strings.baseLanguageCode)
                             }
                             
                             var dismissImpl: (() -> Void)?
@@ -3455,9 +3456,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 }
             }, error: { [weak self] error in
                 self?.handlePurchaseError(error)
-            }))
-            }*/
-            //
+            }))*/
         }
 
         func updateIsFocused(_ isFocused: Bool) {
@@ -3919,7 +3918,8 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 } else if isUnusedGift {
                     buttonTitle = environment.strings.Premium_Gift_ApplyLink
                 } else if state.isPremium == true && state.canUpgrade {
-                    buttonTitle = i18n("Common.OpenTelegram", environment.strings.baseLanguageCode) // MARK: Swiftgram
+                    // MARK: Swiftgram
+                    buttonTitle = i18n("Common.OpenTelegram", environment.strings.baseLanguageCode)
                 } else {
                     if state.isAnnual {
                         buttonTitle = environment.strings.Premium_SubscribeForAnnual(state.price ?? "—").string
@@ -3928,7 +3928,8 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                     } else {
                         buttonTitle = environment.strings.Premium_SubscribeFor(state.price ?? "–").string
                     }
-                    buttonTitle = i18n("Common.OpenTelegram", environment.strings.baseLanguageCode) // MARK: Swiftgram
+                    // MARK: Swiftgram
+                    buttonTitle = i18n("Common.OpenTelegram", environment.strings.baseLanguageCode)
                 }
                 
                 let controller = environment.controller

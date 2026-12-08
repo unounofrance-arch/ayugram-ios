@@ -8,6 +8,8 @@ import TelegramUIPreferences
 import TelegramCallsUI
 import Display
 import UndoUI
+import SGSimpleSettings
+import SGStrings
 
 public final class GlobalControlPanelsContext {
     public final class MediaPlayback: Equatable {
@@ -69,7 +71,7 @@ public final class GlobalControlPanelsContext {
     
     public enum ChatListNotice: Equatable {
         case clearStorage(sizeFraction: Double)
-        case sgUrl(id: String, title: String, text: String?, url: String, needAuth: Bool, permanent: Bool) // MARK: Swiftgram
+        case sgUrl(id: String, title: String, text: String?, url: String, needAuth: Bool, permanent: Bool)
         case setupPassword
         case premiumUpgrade(discount: Int32)
         case premiumAnnualDiscount(discount: Int32)
@@ -339,7 +341,7 @@ public final class GlobalControlPanelsContext {
                 let starsSubscriptionsContextPromise = Promise<StarsSubscriptionsContext?>(nil)
                 
                 let suggestedChatListNoticeSignal: Signal<ChatListNotice?, NoError> = combineLatest(
-                    getSGProvidedSuggestions(account: context.account), // MARK: Swiftgram
+                    getSGProvidedSuggestions(account: context.account),
                     context.engine.notices.getServerProvidedSuggestions(),
                     context.engine.notices.getServerDismissedSuggestions(),
                     needsPasswordSetup,
@@ -353,7 +355,7 @@ public final class GlobalControlPanelsContext {
                     starsSubscriptionsContextPromise.get(),
                     accountFreezeConfiguration
                 )
-                |> mapToSignal { sgSuggestionsData, suggestions, dismissedSuggestions, needsPasswordSetup, newSessionReviews, newBotConnectionReviews, data, birthdays, starsSubscriptionsContext, accountFreezeConfiguration -> Signal<ChatListNotice?, NoError> in // MARK: Swiftgram
+                |> mapToSignal { sgSuggestionsData, suggestions, dismissedSuggestions, needsPasswordSetup, newSessionReviews, newBotConnectionReviews, data, birthdays, starsSubscriptionsContext, accountFreezeConfiguration -> Signal<ChatListNotice?, NoError> in
                     let (accountPeer, birthday) = data
                     
 
@@ -424,10 +426,12 @@ public final class GlobalControlPanelsContext {
                     } else if suggestions.contains(.gracePremium) {
                         return .single(.premiumGrace)
                     } else if suggestions.contains(.xmasPremiumGift) {
-                        if ({ return true }()) { return .single(nil) } // MARK: Swiftgram
+                        // MARK: Swiftgram
+                        if ({ return true }()) { return .single(nil) }
                         return .single(.xmasPremiumGift)
                     } else if suggestions.contains(.annualPremium) || suggestions.contains(.upgradePremium) || suggestions.contains(.restorePremium), let inAppPurchaseManager = context.inAppPurchaseManager {
-                        if ({ return true }()) { return .single(nil) } // MARK: Swiftgram
+                        // MARK: Swiftgram
+                        if ({ return true }()) { return .single(nil) }
                         return inAppPurchaseManager.availableProducts
                         |> map { products -> ChatListNotice? in
                             if products.count > 1 {
@@ -500,6 +504,7 @@ public final class GlobalControlPanelsContext {
                         self.notifyStateUpdated()
                     }
                 })
+                
             }
             
             if let callManager = context.sharedContext.callManager, let peerId = groupCalls {

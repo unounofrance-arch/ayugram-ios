@@ -163,7 +163,7 @@ final class PasscodeEntryControllerNode: ASDisplayNode {
         if self.arguments.displayAppLock {
             self.addSubnode(self.iconNode)
         } else {
-            self.titleNode.setAttributedText(NSAttributedString(string: self.strings.EnterPasscode_EnterPasscode, font: titleFont, textColor: .white), animation: .none)
+            self.titleNode.setAttributedText(NSAttributedString(string: self.strings.EnterPasscode_EnterPasscode.replacingOccurrences(of: "Telegram", with: "Swiftgram") /* MARK: Swiftgram */, font: titleFont, textColor: .white), animation: .none)
         }
         self.addSubnode(self.titleNode)
         self.addSubnode(self.inputFieldNode)
@@ -246,7 +246,7 @@ final class PasscodeEntryControllerNode: ASDisplayNode {
         
         self.deleteButtonNode.setTitle(self.strings.Common_Delete, with: buttonFont, with: .white, for: .normal)
         if !self.arguments.displayAppLock {
-            self.titleNode.setAttributedText(NSAttributedString(string: self.strings.EnterPasscode_EnterPasscode, font: titleFont, textColor: .white), animation: .none)
+            self.titleNode.setAttributedText(NSAttributedString(string: self.strings.EnterPasscode_EnterPasscode.replacingOccurrences(of: "Telegram", with: "Swiftgram") /* MARK: Swiftgram */, font: titleFont, textColor: .white), animation: .none)
         }
         self.updateSubtitle()
         if let validLayout = self.validLayout {
@@ -467,7 +467,7 @@ final class PasscodeEntryControllerNode: ASDisplayNode {
         
         let title = self.arguments.displayAppLock
             ? self.strings.Passcode_AppLockedAlert.replacingOccurrences(of: "\n", with: " ")
-            : self.strings.EnterPasscode_EnterPasscode
+            : self.strings.EnterPasscode_EnterPasscode.replacingOccurrences(of: "Telegram", with: "Swiftgram") /* MARK: Swiftgram */
         self.titleNode.setAttributedText(NSAttributedString(string: title, font: titleFont, textColor: .white), animation: self.arguments.displayAppLock ? .slideIn : .none, completion: {
             self.subtitleNode.isHidden = false
             self.inputFieldNode.isHidden = false

@@ -1,4 +1,5 @@
 submodules/**/.build/*
+swiftgram-scripts
 Swiftgram/Playground/custom_bazel_path.bzl
 Swiftgram/Playground/codesigning
 buildServer.json
@@ -79,12 +80,14 @@ submodules/OpenSSLEncryptionProvider/SharedHeaders/*
 submodules/TelegramCore/FlatSerialization/Sources/*
 .build/**
 **/.build/**
-/.claude/
-**/.claude/settings.local.json
 /buildbox/*
 **/node_modules/
 tools/sim-watcher/dist/
 .mcp.json
+
+# AyuGram CI output
+artifacts/
+__pycache__/
 # Generated from swift_scheme.tl by generate-swiftpm.sh for SwiftPM builds (Bazel generates its own).
 submodules/TelegramApi/Sources/SwiftPMGenerated/
 submodules/TelegramApi/ObjC/SwiftPMGenerated/
@@ -95,3 +98,6 @@ build/accessibility/
 
 # The Lean sync core's SwiftPM copy of its generated sources (submodules/TelegramCore/SyncCore/generate-swiftpm.sh).
 submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated/
+
+# ci/quickjs_check.sh builds here
+.quickjs-check/

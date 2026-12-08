@@ -3,12 +3,7 @@ import TextFormat
 import TelegramCore
 import AccountContext
 
-public func chatTextInputAddFormattingAttribute(forceRemoveAll: Bool = false, _ state: ChatTextInputState, attribute: NSAttributedString.Key, value: Any?) -> ChatTextInputState { // MARK: Swiftgram
-    // MARK: Swiftgram
-    if forceRemoveAll {
-        return chatTextInputClearFormattingAttributes(state)
-    }
-    //
+public func chatTextInputAddFormattingAttribute(forceRemoveAll: Bool = false, _ state: ChatTextInputState, attribute: NSAttributedString.Key, value: Any?) -> ChatTextInputState {
     if !state.selectionRange.isEmpty {
         let nsRange = NSRange(location: state.selectionRange.lowerBound, length: state.selectionRange.count)
         // Toggle: remove the attribute when it already covers the WHOLE selection, add it otherwise.
@@ -22,8 +17,17 @@ public func chatTextInputAddFormattingAttribute(forceRemoveAll: Bool = false, _ 
                 stop.pointee = true
             }
         }
-        let addAttribute = !coversSelection
-        let attributesToRemove: [NSAttributedString.Key] = coversSelection ? [attribute] : []
+        // Swiftgram: forceRemoveAll clears every formatting attribute in the selection.
+        var forcedRemovals: [NSAttributedString.Key] = []
+        if forceRemoveAll {
+            state.inputText.enumerateAttributes(in: nsRange, options: .longestEffectiveRangeNotRequired) { attributes, _, _ in
+                for key in attributes.keys where !forcedRemovals.contains(key) {
+                    forcedRemovals.append(key)
+                }
+            }
+        }
+        let addAttribute = !coversSelection && !forceRemoveAll
+        let attributesToRemove: [NSAttributedString.Key] = forceRemoveAll ? forcedRemovals : (coversSelection ? [attribute] : [])
         
         var selectionRange = state.selectionRange
         

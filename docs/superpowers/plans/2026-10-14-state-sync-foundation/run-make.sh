@@ -3,7 +3,7 @@
 #        bash docs/superpowers/plans/2026-10-14-state-sync-foundation/run-make.sh build
 #
 # `test` runs //submodules/TelegramCore:TelegramCoreTests; `build` runs the full app build with
-# --continueOnError (debug_sim_arm64). Both use the Make.py invocation from CLAUDE.md. The codesigning
+# --continueOnError (debug_sim_arm64). Both use the Make.py invocation from notes. The codesigning
 # password comes from ~/.zshrc, which the agent shell does not source. The full log goes to
 # build-input/state-sync-<command>.log (gitignored); a summary is printed. Exit status is Make.py's.
 set -u

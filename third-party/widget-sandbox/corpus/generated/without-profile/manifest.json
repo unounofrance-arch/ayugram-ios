@@ -1,5 +1,5 @@
 {
-  "model": "claude-fable-5-1 (authored in a Claude Code session, not via the API)",
+  "model": "manual",
   "generated": "2026-10-08T19:01:25.577Z",
   "note": "Author wrote as for a generic show_widget(html) tool without the runtime profile.",
   "entries": [

@@ -378,7 +378,7 @@ final class ContactsControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
             chatListTitle: NetworkStatusTitle(text: title, activity: false, hasProxy: false, connectsViaProxy: false, isPasscodeSet: false, isManuallyLocked: false, peerStatus: nil),
             leftButton: leftButton,
             rightButtons: rightButtons,
-            backPressed: backPressed
+            backPressed: (self.controller?.isTab ?? false) ? nil : backPressed
         )
         
         let navigationBarSize = self.navigationBarView.update(

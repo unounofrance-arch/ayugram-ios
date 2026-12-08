@@ -1,4 +1,5 @@
 import Foundation
+import SGStrings
 import UIKit
 import Display
 import AccountContext
@@ -23,10 +24,8 @@ enum SettingsSection: Int, CaseIterable {
     case myProfile
     case wallet
     case proxy
-    // MARK: Swiftgram
     case swiftgram
     case swiftgramPro
-    //
     case apps
     case shortcuts
     case advanced
@@ -35,7 +34,7 @@ enum SettingsSection: Int, CaseIterable {
     case support
 }
 
-func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isExpanded: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
+func settingsItems(showProfileId: Bool, data: PeerInfoScreenData?, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isExpanded: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
     guard let data = data else {
         return []
     }
@@ -87,7 +86,27 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         }))
     }
     
-    items[.edit]!.append(contentsOf: sgPeerInfoSettingsProfileIdItems(data: data, interaction: interaction)) // MARK: Swiftgram
+    // MARK: Swiftgram
+    if showProfileId {
+        var idText = ""
+        
+        if let peer = data.peer {
+            idText = String(peer.id.id._internalGetInt64Value())
+        }
+        
+        items[.edit]!.append(
+            PeerInfoScreenActionItem(
+                id: 100,
+                text: "ID: \(idText)",
+                color: .accent,
+                action: {
+                    UIPasteboard.general.string = idText
+                    
+                    interaction.notifyTextCopied()
+                }
+            )
+        )
+    }
     
     if let settings = data.globalSettings {
         if settings.premiumGracePeriod {
@@ -160,7 +179,6 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         items[.accounts]!.append(PeerInfoScreenActionItem(id: 1000, text: presentationData.strings.Settings_AddAccount, icon: PresentationResourcesItemList.plusIconImage(presentationData.theme), action: {
             interaction.openSettings(.addAccount)
         }))
-        //
         
         items[.myProfile]!.append(PeerInfoScreenDisclosureItem(id: 0, text: presentationData.strings.Settings_MyProfile, icon: PresentationResourcesSettings.myProfile, action: {
             interaction.openSettings(.profile)
@@ -208,10 +226,29 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         }
     }
     
+    // let locale = presentationData.strings.baseLanguageCode
     // MARK: Swiftgram
+    let hasNewSGFeatures = {
+        return false
+    }
+    let swiftgramLabel: PeerInfoScreenDisclosureItem.Label
+    if hasNewSGFeatures() {
+        swiftgramLabel = .titleBadge(presentationData.strings.Settings_New, presentationData.theme.list.itemAccentColor)
+    } else {
+        swiftgramLabel = .none
+    }
+
     let sgWebSettings = context.currentAppConfiguration.with({ $0 }).sgWebSettings
-    items[.swiftgram]!.append(contentsOf: sgPeerInfoSettingsItems(context: context, paymentsEnabled: sgWebSettings.global.paymentsEnabled, presentationData: presentationData, interaction: interaction))
-    //
+    items[.swiftgram]!.append(PeerInfoScreenDisclosureItem(id: 0, text: "Swiftgram Pro", icon: PresentationResourcesSettings.swiftgramPro, action: {
+        interaction.openSettings(.swiftgramPro)
+    }))
+    items[.swiftgram]!.append(PeerInfoScreenDisclosureItem(id: 1, label: swiftgramLabel, text: "Swiftgram", icon: PresentationResourcesSettings.swiftgram, action: {
+        interaction.openSettings(.swiftgram)
+    }))
+
+    items[.swiftgram]!.append(PeerInfoScreenDisclosureItem(id: 2, text: "AyuGram", icon: ayuGramSettingsIcon(), action: {
+        interaction.openSettings(.ayuGramPrivacy)
+    }))
 
     var appIndex = 1000
     if let settings = data.globalSettings {
@@ -567,22 +604,8 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
         interaction.openSettings(.addAccount)
     }))
     
-    var hasPremiumAccounts = false
-    if data.peer?.isPremium == true && !context.account.testingEnvironment {
-        hasPremiumAccounts = true
-    }
-    if let settings = data.globalSettings {
-        for (accountContext, peer, _) in settings.accountsAndPeers {
-            if !accountContext.account.testingEnvironment {
-                if peer.isPremium {
-                    hasPremiumAccounts = true
-                    break
-                }
-            }
-        }
-    }
-    
-    items[.account]!.append(PeerInfoScreenCommentItem(id: ItemAddAccountHelp, text: hasPremiumAccounts ? presentationData.strings.Settings_AddAnotherAccount_PremiumHelp : presentationData.strings.Settings_AddAnotherAccount_Help))
+    // AyuGram: Swiftgram allows up to maximumSwiftgramNumberOfAccounts (500) accounts.
+    items[.account]!.append(PeerInfoScreenCommentItem(id: ItemAddAccountHelp, text: i18n("Ayu.AddAccountHelp", presentationData.strings.baseLanguageCode)))
     
     items[.logout]!.append(PeerInfoScreenActionItem(id: ItemLogout, text: presentationData.strings.Settings_Logout, color: .destructive, alignment: .center, action: {
         interaction.openSettings(.logout)

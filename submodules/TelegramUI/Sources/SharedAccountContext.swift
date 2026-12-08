@@ -646,6 +646,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 let _ = immediateSGStatusValue.swap(settings)
                 SGSimpleSettings.shared.ephemeralStatus = settings.status
                 SGSimpleSettings.shared.status = settings.status
+            } else {
+                SGSimpleSettings.shared.ephemeralStatus = SGStatus.default.status
+                SGSimpleSettings.shared.status = SGStatus.default.status
             }
         })
         self.initSGIAP(isMainApp: applicationBindings.isMainApp)
@@ -934,6 +937,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                         }
                     } else {
                         Logger.shared.log("SharedAccountContext", "removing record \(accountRecord.0): its account opened unauthorized")
+                        AyuGramSessionLog.log("an account has no authorization in its database, record removed")
                         let _ = accountManager.transaction({ transaction in
                             transaction.updateRecord(accountRecord.0, { _ in
                                 return nil
@@ -995,6 +999,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     self.launchPrimaryAccountContextPromise.set(.never())
                     self.activeAccountsValue!.accounts.sort(by: { $0.2 < $1.2 })
                     self.activeAccountsPromise.set(.single(self.activeAccountsValue!))
+                    AyuGramClientBadges.shared.setActiveAccount(self.activeAccountsValue!.primary?.account.peerId.toInt64())
                     
                     self.performAccountSettingsImportIfNecessary()
                 }
@@ -5815,6 +5820,9 @@ extension SharedAccountContextImpl {
     }
 
     public func makeSGPayWallController(context: AccountContext) -> ViewController? {
+        guard #available(iOS 13.0, *) else {
+            return nil
+        }
         guard let sgIAP = self.SGIAP else {
             return nil
         }
@@ -5843,7 +5851,7 @@ extension SharedAccountContextImpl {
         if let supportUrlString = sgWebSettings.global.proSupportUrl, !supportUrlString.isEmpty, let data = Data(base64Encoded: supportUrlString), let decodedString = String(data: data, encoding: .utf8) {
             supportUrl = decodedString
         }
-        payWallController = sgPayWallController(statusSignal: statusSignal, replacementController: proController, presentationData: presentationData, presentationDataSignal: self.presentationData, SGIAPManager: sgIAP, openUrl: openUrl, paymentsEnabled: sgWebSettings.global.paymentsEnabled, canBuyInBeta: sgWebSettings.user.canBuyInBeta, openAppStorePage: self.applicationBindings.openAppStorePage, proSupportUrl: supportUrl) // MARK: Swiftgram
+        payWallController = sgPayWallController(statusSignal: statusSignal, replacementController: proController, presentationData: presentationData, SGIAPManager: sgIAP, openUrl: openUrl, paymentsEnabled: sgWebSettings.global.paymentsEnabled, canBuyInBeta: sgWebSettings.user.canBuyInBeta, openAppStorePage: self.applicationBindings.openAppStorePage, proSupportUrl: supportUrl)
         return payWallController
     }
     

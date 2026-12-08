@@ -1281,7 +1281,6 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
         if !self.controlsVisibility() || hideControls {
             playbackControlsIsVisible = false
         }
-        playbackControlsIsVisible = playbackControlsIsVisible && !sgVideoControlsInFooterEnabled // MARK: Swiftgram
         
         let playbackControlsSize = self.playbackControls.update(
             transition: ComponentTransition(transition),

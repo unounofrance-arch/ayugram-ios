@@ -129,6 +129,7 @@ func managedSynchronizePinnedChatsOperations(postbox: Postbox, network: Network,
 }
 
 private func synchronizePinnedChats(transaction: Transaction, postbox: Postbox, network: Network, accountPeerId: PeerId, stateManager: AccountStateManager, groupId: PeerGroupId, operation: SynchronizePinnedChatsOperation, once: SyncCoreOutboxAttempt? = nil) -> Signal<Void, NoError> {
+    if groupId == .root, transaction.ayuHasLocalRootPins { return .complete() }
     let initialRemoteItemIds = operation.previousItemIds
     let initialRemoteItemIdsWithoutSecretChats = initialRemoteItemIds.filter { item in
         switch item {
@@ -257,7 +258,7 @@ private func synchronizePinnedChats(transaction: Transaction, postbox: Postbox, 
             }, postbox: postbox, source: .network(network), accountPeerId: accountPeerId, parsedPeers: parsedPeers, storeMessages: storeMessages, resolveThreads: false, { transaction, additionalPeers, additionalMessages -> Signal<Void, NoError> in
                 updatePeers(transaction: transaction, accountPeerId: accountPeerId, peers: parsedPeers.union(with: additionalPeers))
                 
-                transaction.setPinnedItemIds(groupId: groupId, itemIds: resultingItemIds)
+                transaction.setPinnedItemIds(groupId: groupId, itemIds: resultingItemIds, fromServer: true)
                 
                 transaction.updateCurrentPeerNotificationSettings(notificationSettings)
                 

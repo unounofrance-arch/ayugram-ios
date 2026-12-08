@@ -664,7 +664,7 @@ final class ReplayContext {
             state: finalState,
             addedIncomingMessageIds: addedIncomingMessageIds,
             addedReactionEvents: addedReactionEvents,
-            wasScheduledMessageIds: wasScheduledMessageIds,
+            wasScheduledMessageIds: ayuConsumeGhostMirrors(transaction: transaction, publishedIds: wasScheduledMessageIds),
             deletedMessageIds: deletedMessageIds,
             updatedTypingActivities: updatedTypingActivities,
             updatedWebpages: updatedWebpages,

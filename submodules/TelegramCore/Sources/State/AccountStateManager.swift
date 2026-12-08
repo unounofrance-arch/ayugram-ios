@@ -1535,6 +1535,16 @@ public final class AccountStateManager {
         isPremiumUpdatedImpl = { [weak self] in
             self?.isPremiumUpdated?()
         }
+        self.impl.with { [weak self] impl in
+            impl.eventHub.ayuGhostPublished = { ids in
+                guard let self else {
+                    return
+                }
+                for id in ids {
+                    let _ = _internal_ayuAfterSending(postbox: self.postbox, network: self.network, stateManager: self, accountPeerId: self.accountPeerId, messageId: id).startStandalone()
+                }
+            }
+        }
 
         // Owner decision D1: the messages a stored-message confirmation of this account deletes fire this manager's
         // deletion events. Every confirmation is applied with the account Postbox's media box.

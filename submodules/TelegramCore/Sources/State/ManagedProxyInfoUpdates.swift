@@ -3,6 +3,7 @@ internal import TelegramApi
 import Postbox
 import SwiftSignalKit
 import MtProtoKit
+import SGSimpleSettings
 
 
 public final class PromoChatListItem: AdditionalChatListItem {
@@ -219,17 +220,18 @@ private func storePromoData(transaction: Transaction, accountPeerId: EnginePeer.
         }
         
         var additionalChatListItems: [AdditionalChatListItem] = []
-        if let kind, let peer, let parsedPeer = transaction.getPeer(peer.peerId) {
+        let disableAds = AyuGramSettings.shared.extra.disableAds // AyuGram
+        if !disableAds, let kind, let peer, let parsedPeer = transaction.getPeer(peer.peerId) {
             additionalChatListItems.append(PromoChatListItem(peerId: parsedPeer.id, kind: kind))
         }
         transaction.replaceAdditionalChatListItems(additionalChatListItems)
         
         var customItems: [ServerSuggestionInfo.Item] = []
-        if let customPendingSuggestion {
+        if !disableAds, let customPendingSuggestion {
             customItems.append(ServerSuggestionInfo.Item(customPendingSuggestion))
         }
         let suggestionInfo = ServerSuggestionInfo(
-            legacyItems: pendingSuggestions,
+            legacyItems: disableAds ? pendingSuggestions.filter { !["PREMIUM_UPGRADE", "PREMIUM_ANNUAL", "PREMIUM_CHRISTMAS"].contains($0) } : pendingSuggestions,
             items: customItems,
             dismissedIds: dismissedSuggestions
         )

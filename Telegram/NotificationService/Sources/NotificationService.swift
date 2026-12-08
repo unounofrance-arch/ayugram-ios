@@ -1,4 +1,4 @@
-import SGAppGroupIdentifier // MARK: Swiftgram
+import SGAppGroupIdentifier
 import Foundation
 import PasscodeCore
 import UserNotifications
@@ -24,27 +24,12 @@ import CoreServices
 import ImageIO
 import UniformTypeIdentifiers
 
-// MARK: Swiftgram
 private let groupUserDefaults: UserDefaults? = UserDefaults(suiteName: sgAppGroupIdentifier())
-private var sgLegacyNotificationsFix: Bool {
-    return groupUserDefaults?.bool(forKey: "legacyNotificationsFix") ?? false
-}
-private var sgPinnedMessageAction: String {
-    return groupUserDefaults?.string(forKey: "pinnedMessageNotifications") ?? "default"
-}
-private var sgPinnedMessageActionExceptions: [String: String] {
-    return (groupUserDefaults?.dictionary(forKey: "pinnedMessageNotificationsExceptions") as? [String: String]) ?? [:]
-}
-private var sgMentionAndReplyAction: String {
-    return groupUserDefaults?.string(forKey: "mentionsAndRepliesNotifications") ?? "default"
-}
-private var sgMentionAndReplyActionExceptions: [String: String] {
-    return (groupUserDefaults?.dictionary(forKey: "mentionsAndRepliesNotificationsExceptions") as? [String: String]) ?? [:]
-}
-private var sgHideAccountInNotifications: Bool {
-    return groupUserDefaults?.bool(forKey: "hideAccountInNotifications") ?? false
-}
-//
+private let LEGACY_NOTIFICATIONS_FIX: Bool = groupUserDefaults?.bool(forKey: "legacyNotificationsFix") ?? false
+private let PINNED_MESSAGE_ACTION: String = groupUserDefaults?.string(forKey: "pinnedMessageNotifications") ?? "default"
+private let PINNED_MESSAGE_ACTION_EXCEPTIONS: [String: String] = (groupUserDefaults?.dictionary(forKey: "pinnedMessageNotificationsExceptions") as? [String: String]) ?? [:]
+private let MENTION_AND_REPLY_ACTION: String = groupUserDefaults?.string(forKey: "mentionsAndRepliesNotifications") ?? "default"
+private let MENTION_AND_REPLY_ACTION_EXCEPTIONS: [String: String] = (groupUserDefaults?.dictionary(forKey: "mentionsAndRepliesNotificationsExceptions") as? [String: String]) ?? [:]
 
 private let queue = Queue()
 
@@ -543,7 +528,6 @@ private struct NotificationContent: CustomStringConvertible {
     var isPinned: Bool = false
     let chatId: Int64?
     let sgStatus: SGStatus
-    //
 
     struct Sender {
         var peerId: PeerId
@@ -557,12 +541,12 @@ private struct NotificationContent: CustomStringConvertible {
     
     var isLockedMessage: String?
     
-    init(sgStatus: SGStatus, isLockedMessage: String?, isEmpty: Bool = false, isMentionOrReply: Bool = false, chatId: Int64? = nil) { // MARK: Swiftgram
-        self.sgStatus = sgStatus // MARK: Swiftgram
+    init(sgStatus: SGStatus, isLockedMessage: String?, isEmpty: Bool = false, isMentionOrReply: Bool = false, chatId: Int64? = nil) {
+        self.sgStatus = sgStatus
         self.isLockedMessage = isLockedMessage
-        self.isEmpty = isEmpty // MARK: Swiftgram
-        self.isMentionOrReply = isMentionOrReply // MARK: Swiftgram
-        self.chatId = chatId // MARK: Swiftgram
+        self.isEmpty = isEmpty
+        self.isMentionOrReply = isMentionOrReply
+        self.chatId = chatId
     }
 
     var description: String {
@@ -579,7 +563,6 @@ private struct NotificationContent: CustomStringConvertible {
         string += " isLockedMessage: \(String(describing: self.isLockedMessage)),\n"
         string += " attachments: \(self.attachments),\n"
         string += " resolvedEmojiFiles: \(self.resolvedEmojiFiles.count) files,\n"
-        // MARK: Swiftgram
         string += " isEmpty: \(self.isEmpty),\n"
         string += " chatId: \(String(describing: self.chatId)),\n"
         string += " isMentionOrReply: \(self.isMentionOrReply),\n"
@@ -587,7 +570,6 @@ private struct NotificationContent: CustomStringConvertible {
         string += " forceIsEmpty: \(self.forceIsEmpty),\n"
         string += " forceIsSilent: \(self.forceIsSilent),\n"
         string += " sgStatus: \(self.sgStatus.status),\n"
-        //
         string += "}"
         return string
     }
@@ -654,14 +636,13 @@ private struct NotificationContent: CustomStringConvertible {
         //Logger.shared.log("NotificationService", "Generating final content: \(self.description)")
         // MARK: Swiftgram
         #if DEBUG
-        print("body:\(content.body) silent:\(self.silent) isMentionOrReply:\(self.isMentionOrReply) sgMentionAndReplyAction:\(sgMentionAndReplyAction) isPinned:\(self.isPinned) sgPinnedMessageAction:\(sgPinnedMessageAction)" +  " forceIsEmpty:\(self.forceIsEmpty) forceIsSilent:\(self.forceIsSilent)")
+        print("body:\(content.body) silent:\(self.silent) isMentionOrReply:\(self.isMentionOrReply) MENTION_AND_REPLY_ACTION:\(MENTION_AND_REPLY_ACTION) isPinned:\(self.isPinned) PINNED_MESSAGE_ACTION:\(PINNED_MESSAGE_ACTION)" +  " forceIsEmpty:\(self.forceIsEmpty) forceIsSilent:\(self.forceIsSilent)")
         #endif
-        if self.forceIsEmpty && !sgLegacyNotificationsFix {
+        if self.forceIsEmpty && !LEGACY_NOTIFICATIONS_FIX {
             return UNNotificationContent()
         }
-        //
 
-        let names = NotificationNames(title: self.title, senderName: self.sender?.name, silent: self.silent || self.forceIsSilent, recipientAccountName: self.recipientAccountName) // MARK: Swiftgram
+        let names = NotificationNames(title: self.title, senderName: self.sender?.name, silent: self.silent || self.forceIsSilent, recipientAccountName: self.recipientAccountName)
 
         if let title = names.title {
             content.title = title
@@ -778,7 +759,7 @@ private struct NotificationContent: CustomStringConvertible {
         }
         
         // MARK: Swiftgram
-        if (self.isEmpty || self.forceIsEmpty) && sgLegacyNotificationsFix {
+        if (self.isEmpty || self.forceIsEmpty) && LEGACY_NOTIFICATIONS_FIX {
             content.title = " "
             content.threadIdentifier = "empty-notification"
             if #available(iOSApplicationExtension 15.0, iOS 15.0, *) {
@@ -790,7 +771,6 @@ private struct NotificationContent: CustomStringConvertible {
         if self.forceIsSilent {
             content.sound = nil
         }
-        //
         return content
     }
 }
@@ -818,6 +798,19 @@ private func getCurrentRenderedTotalUnreadCount(accountManager: AccountManager<T
         }
         return (totalReadCounters.count(for: inAppSettings.totalUnreadCountDisplayStyle.category, in: inAppSettings.totalUnreadCountDisplayCategory.statsType, with: inAppSettings.totalUnreadCountIncludeTags), type)
     }
+}
+
+// MARK: AyuGram
+/// Notifications that carry a message's own text or media. Self-destructing media,
+/// hidden previews and service events are left out.
+private func ayuGramIsMessageNotification(locKey: String) -> Bool {
+    guard locKey.hasPrefix("MESSAGE_") || locKey.hasPrefix("CHAT_MESSAGE_") || locKey.hasPrefix("CHANNEL_MESSAGE_") else {
+        return false
+    }
+    if locKey.hasSuffix("_SECRET") || locKey.hasSuffix("_NOTEXT") {
+        return false
+    }
+    return !["MESSAGE_SCREENSHOT", "MESSAGE_MUTED", "MESSAGE_DELETED"].contains(locKey)
 }
 
 @available(iOSApplicationExtension 10.0, iOS 10.0, *)
@@ -954,7 +947,7 @@ private final class NotificationServiceHandler {
                 ApplicationSpecificSharedDataKeys.voiceCallSettings,
                 ApplicationSpecificSharedDataKeys.automaticMediaDownloadSettings,
                 SharedDataKeys.loggingSettings,
-                ApplicationSpecificSharedDataKeys.sgStatus // MARK: Swiftgram
+                ApplicationSpecificSharedDataKeys.sgStatus
             ])
         )
         |> take(1)
@@ -987,7 +980,7 @@ private final class NotificationServiceHandler {
             }
 
             let inAppNotificationSettings = sharedData.entries[ApplicationSpecificSharedDataKeys.inAppNotificationSettings]?.get(InAppNotificationSettings.self) ?? InAppNotificationSettings.defaultSettings
-            let sgStatus = sharedData.entries[ApplicationSpecificSharedDataKeys.sgStatus]?.get(SGStatus.self) ?? SGStatus.default // MARK: Swiftgram
+            let sgStatus = sharedData.entries[ApplicationSpecificSharedDataKeys.sgStatus]?.get(SGStatus.self) ?? SGStatus.default
             
             let voiceCallSettings: VoiceCallSettings
             if let value = sharedData.entries[ApplicationSpecificSharedDataKeys.voiceCallSettings]?.get(VoiceCallSettings.self) {
@@ -999,7 +992,7 @@ private final class NotificationServiceHandler {
             guard let strongSelf = self, let recordId = recordId else {
                 Logger.shared.log("NotificationService \(episode)", "Couldn't find a matching decryption key")
 
-                let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                 updateCurrentContent(content)
                 completed()
 
@@ -1021,7 +1014,7 @@ private final class NotificationServiceHandler {
                 guard let stateManager = stateManager else {
                     Logger.shared.log("NotificationService \(episode)", "Didn't receive stateManager")
 
-                    let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                    let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                     updateCurrentContent(content)
                     completed()
                     return
@@ -1038,7 +1031,7 @@ private final class NotificationServiceHandler {
                 // extension runs out of time, already names the account. Only when it is named:
                 // every transaction here takes the database write lock the app may hold.
                 let recipientAccountName: Signal<String?, NoError>
-                if notificationsNameRecipientAccount(records: records.records, notificationsFromAllAccounts: inAppNotificationSettings.displayNotificationsFromAllAccounts, isCurrentAccount: isCurrentAccount) && !sgHideAccountInNotifications { // MARK: Swiftgram
+                if notificationsNameRecipientAccount(records: records.records, notificationsFromAllAccounts: inAppNotificationSettings.displayNotificationsFromAllAccounts, isCurrentAccount: isCurrentAccount) {
                     recipientAccountName = stateManager.postbox.transaction { transaction -> String? in
                         return notificationRecipientAccountName(accountPeer: transaction.getPeer(accountPeerId).flatMap(EnginePeer.init))
                     }
@@ -1052,7 +1045,7 @@ private final class NotificationServiceHandler {
                     recipientAccountName
                 ) |> deliverOn(strongSelf.queue)).start(next: { notificationsKey, notificationSoundList, recipientAccountName in
                     guard let strongSelf = self else {
-                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
 
@@ -1061,7 +1054,7 @@ private final class NotificationServiceHandler {
                     guard let notificationsKey = notificationsKey else {
                         Logger.shared.log("NotificationService \(episode)", "Didn't receive decryption key")
 
-                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
 
@@ -1070,7 +1063,7 @@ private final class NotificationServiceHandler {
                     guard let decryptedPayload = decryptedNotificationPayload(key: notificationsKey, data: payloadData) else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't decrypt payload")
 
-                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
 
@@ -1079,19 +1072,17 @@ private final class NotificationServiceHandler {
                     guard let payloadJson = try? JSONSerialization.jsonObject(with: decryptedPayload, options: []) as? [String: Any] else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't process payload as JSON")
 
-                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
 
                         return
                     }
-                    // MARK: Swiftgram
                     let isMentionOrReply: Bool = payloadJson["mention"] as? String == "1"
                     var chatId: Int64? = nil
                     if let chatIdString = payloadJson["chat_id"] as? String {
                         chatId = Int64(chatIdString)
                     }
-                    //
 
                     Logger.shared.log("NotificationService \(episode)", "Decrypted payload: \(payloadJson)")
 
@@ -1099,6 +1090,7 @@ private final class NotificationServiceHandler {
                     var messageId: MessageId.Id?
                     var storyId: Int32?
                     var mediaAttachment: Media?
+                    var ayuGramAttachmentData: Data?
                     // Commits the notification → message link Siri's announce flow looks up;
                     // the poll path runs it ahead of the fetch so the content is handed to the
                     // system only after the link is stored.
@@ -1232,7 +1224,7 @@ private final class NotificationServiceHandler {
                             action = .logout
                         case "MESSAGE_MUTED":
                             if let peerId = peerId {
-                                action = .poll(peerId: peerId, content: NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true, isMentionOrReply: isMentionOrReply, chatId: chatId), messageId: nil, reportDelivery: false, enableInlineEmoji: false) // MARK: Swiftgram
+                                action = .poll(peerId: peerId, content: NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true, isMentionOrReply: isMentionOrReply, chatId: chatId), messageId: nil, reportDelivery: false, enableInlineEmoji: false)
                             }
                         case "MESSAGE_DELETED":
                             if let peerId = peerId {
@@ -1283,7 +1275,7 @@ private final class NotificationServiceHandler {
                         }
                     } else {
                         if let aps = payloadJson["aps"] as? [String: Any], var peerId = peerId {
-                            var content: NotificationContent = NotificationContent(sgStatus: sgStatus, isLockedMessage: isLockedMessage, isMentionOrReply: isMentionOrReply, chatId: chatId) // MARK: Swiftgram
+                            var content: NotificationContent = NotificationContent(sgStatus: sgStatus, isLockedMessage: isLockedMessage, isMentionOrReply: isMentionOrReply, chatId: chatId)
                             content.recipientAccountName = recipientAccountName
                             if let alert = aps["alert"] as? [String: Any] {
                                 if let topicTitleValue = payloadJson["topic_title"] as? String {
@@ -1368,6 +1360,7 @@ private final class NotificationServiceHandler {
                                 }
                                 if let attachmentData = Data(base64Encoded: attachmentDataString) {
                                     mediaAttachment = _internal_parseMediaAttachment(data: attachmentData)
+                                    ayuGramAttachmentData = attachmentData
                                 }
                             }
 
@@ -1441,12 +1434,27 @@ private final class NotificationServiceHandler {
                                         _internal_setNotificationRequestMessageId(transaction: transaction, requestIdentifier: requestIdentifier, messageId: messageIdValue)
                                     }
                                     |> ignoreValues
+
+                                    // MARK: AyuGram
+                                    // A message deleted before the poll stores it exists only in this
+                                    // notification; Save Deleted Messages keeps it from this copy.
+                                    if let locKey = payloadJson["loc-key"] as? String, ayuGramIsMessageNotification(locKey: locKey) {
+                                        let text = content.body ?? ""
+                                        let attachment = ayuGramAttachmentData
+                                        let authorId: PeerId? = peerId.namespace == Namespaces.Peer.CloudUser ? peerId : nil
+                                        let threadId = (payloadJson["topic_id"] as? String).flatMap { Int64($0) }
+                                        recordNotificationLink = recordNotificationLink
+                                        |> then(stateManager.postbox.transaction { transaction -> Void in
+                                            _internal_ayuGramRememberNotifiedMessage(transaction: transaction, id: messageIdValue, threadId: threadId, authorId: authorId, text: text, attachment: attachment)
+                                        }
+                                        |> ignoreValues)
+                                    }
                                 }
                             }
 
                             updateCurrentContent(content)
                         } else if let aps = payloadJson["aps"] as? [String: Any], let url = payloadJson["url"] as? String {
-                            var content: NotificationContent = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                            var content: NotificationContent = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                             content.recipientAccountName = recipientAccountName
                             content.userInfo["url"] = url
                             content.userInfo["peerId"] = "777000"
@@ -1482,7 +1490,7 @@ private final class NotificationServiceHandler {
                         switch action {
                         case let .call(callData):
                             if let stateManager = strongSelf.stateManager {
-                                let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                                let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                                 updateCurrentContent(content)
                                 
                                 let _ = (stateManager.postbox.transaction { transaction -> String? in
@@ -1505,7 +1513,7 @@ private final class NotificationServiceHandler {
 
                                     if #available(iOS 14.5, *), voiceCallSettings.enableSystemIntegration {
                                         Logger.shared.log("NotificationService \(episode)", "Will report voip notification")
-                                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                                         updateCurrentContent(content)
                                         
                                         CXProvider.reportNewIncomingVoIPPushPayload(voipPayload, completion: { error in
@@ -1514,7 +1522,7 @@ private final class NotificationServiceHandler {
                                             completed()
                                         })
                                     } else {
-                                        var content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                                        var content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                                         content.recipientAccountName = recipientAccountName
                                         if let peer = callData.peer {
                                             content.title = peer.debugDisplayTitle
@@ -1530,7 +1538,7 @@ private final class NotificationServiceHandler {
                             }
                         case let .groupCall(groupCallData):
                             if let stateManager = strongSelf.stateManager {
-                                let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                                let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                                 updateCurrentContent(content)
                                 
                                 let _ = (stateManager.postbox.transaction { transaction -> TelegramUser? in
@@ -1551,7 +1559,7 @@ private final class NotificationServiceHandler {
 
                                     if #available(iOS 14.5, *), voiceCallSettings.enableSystemIntegration {
                                         Logger.shared.log("NotificationService \(episode)", "Will report voip notification")
-                                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                                         updateCurrentContent(content)
                                         
                                         CXProvider.reportNewIncomingVoIPPushPayload(voipPayload, completion: { error in
@@ -1560,7 +1568,7 @@ private final class NotificationServiceHandler {
                                             completed()
                                         })
                                     } else {
-                                        var content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                                        var content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                                         content.recipientAccountName = recipientAccountName
                                         if let peer = fromPeer {
                                             content.title = peer.debugDisplayTitle
@@ -1577,7 +1585,7 @@ private final class NotificationServiceHandler {
                         case .logout:
                             Logger.shared.log("NotificationService \(episode)", "Will logout")
 
-                            let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true) // MARK: Swiftgram
+                            let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true)
                             updateCurrentContent(content)
                             completed()
                         case let .poll(peerId, initialContent, messageId, reportDelivery, enableInlineEmoji):
@@ -1611,11 +1619,10 @@ private final class NotificationServiceHandler {
                                     if let mediaAction = customMedia as? TelegramMediaAction, case .pinnedMessageUpdated = mediaAction.action {
                                         content.isPinned = true
                                     }
-                                    //
                                     
                                     queue.async {
                                         guard let strongSelf = self, let stateManager = strongSelf.stateManager else {
-                                            let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: isLockedMessage) // MARK: Swiftgram
+                                            let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: isLockedMessage)
                                             updateCurrentContent(content)
                                             completed()
                                             return
@@ -2075,7 +2082,7 @@ private final class NotificationServiceHandler {
                                                 Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
 
                                                 if wasDisplayed {
-                                                    content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isMentionOrReply: isMentionOrReply, chatId: chatId) // MARK: Swiftgram
+                                                    content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isMentionOrReply: isMentionOrReply, chatId: chatId)
                                                     Logger.shared.log("NotificationService \(episode)", "Was already displayed, skipping content")
                                                 } else if let messageId {
                                                     let _ = (stateManager.postbox.transaction { transaction -> Void in
@@ -2181,7 +2188,7 @@ private final class NotificationServiceHandler {
                                                         case let .idBased(maxIncomingReadId, _, _, _, _):
                                                             if maxIncomingReadId >= messageId.id {
                                                                 Logger.shared.log("NotificationService \(episode)", "maxIncomingReadId: \(maxIncomingReadId), messageId: \(messageId.id), skipping")
-                                                                content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isMentionOrReply: isMentionOrReply, chatId: chatId) // MARK: Swiftgram
+                                                                content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isMentionOrReply: isMentionOrReply, chatId: chatId)
                                                             } else {
                                                                 Logger.shared.log("NotificationService \(episode)", "maxIncomingReadId: \(maxIncomingReadId), messageId: \(messageId.id), not skipping")
                                                             }
@@ -2286,7 +2293,7 @@ private final class NotificationServiceHandler {
 
                                     queue.async {
                                         guard let strongSelf = self, let stateManager = strongSelf.stateManager else {
-                                            let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: isReaction ? isLockedMessage : isLockedStoryMessage, isEmpty: true) // MARK: Swiftgram
+                                            let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: isReaction ? isLockedMessage : isLockedStoryMessage, isEmpty: true)
                                             updateCurrentContent(content)
                                             completed()
                                             return
@@ -2486,7 +2493,7 @@ private final class NotificationServiceHandler {
                                             
                                             var content = content
                                             if wasDisplayed {
-                                                content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                                                content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                                             } else {
                                                 let _ = (stateManager.postbox.transaction { transaction -> Void in
                                                     _internal_setStoryNotificationWasDisplayed(transaction: transaction, id: StoryId(peerId: peerId, id: storyId))
@@ -2554,7 +2561,8 @@ private final class NotificationServiceHandler {
                             Logger.shared.log("NotificationService \(episode)", "Will delete messages \(ids)")
                             let mediaBox = stateManager.postbox.mediaBox
                             let _ = (stateManager.postbox.transaction { transaction -> Void in
-                                _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, deleteMedia: true)
+                                // MARK: AyuGram
+                                _internal_ayuGramDeleteNotifiedMessages(transaction: transaction, mediaBox: mediaBox, ids: ids)
                             }
                             |> deliverOn(strongSelf.queue)).start(completed: {
                                 UNUserNotificationCenter.current().getDeliveredNotifications(completionHandler: { notifications in
@@ -2578,7 +2586,7 @@ private final class NotificationServiceHandler {
                                             postbox: stateManager.postbox
                                         )
                                         |> deliverOn(strongSelf.queue)).start(next: { value in
-                                            var content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true) // MARK: Swiftgram
+                                            var content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true)
                                             if isCurrentAccount {
                                                 content.badge = Int(value.0)
                                             }
@@ -2620,7 +2628,7 @@ private final class NotificationServiceHandler {
                                 }
                                 
                                 let completeRemoval: () -> Void = {
-                                    let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true) // MARK: Swiftgram
+                                    let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true)
                                     Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
                                     
                                     updateCurrentContent(content)
@@ -2672,7 +2680,7 @@ private final class NotificationServiceHandler {
                                             postbox: stateManager.postbox
                                         )
                                         |> deliverOn(strongSelf.queue)).start(next: { value in
-                                            var content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true) // MARK: Swiftgram
+                                            var content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true)
                                             if isCurrentAccount {
                                                 content.badge = Int(value.0)
                                             }
@@ -2713,7 +2721,7 @@ private final class NotificationServiceHandler {
                                     }
 
                                     let completeRemoval: () -> Void = {
-                                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true) // MARK: Swiftgram
+                                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil, isEmpty: true)
                                         updateCurrentContent(content)
                                         
                                         completed()
@@ -2732,7 +2740,7 @@ private final class NotificationServiceHandler {
                             })
                         }
                     } else {
-                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil) // MARK: Swiftgram
+                        let content = NotificationContent(sgStatus: sgStatus, isLockedMessage: nil)
                         updateCurrentContent(content)
 
                         completed()
@@ -2770,7 +2778,6 @@ final class NotificationService: UNNotificationServiceExtension {
     private var emptyNotificationsRemoved: Bool = false
     private var notificationRemovalTries: Int32 = 0
     private let maxNotificationRemovalTries: Int32 = 30
-    //
     
     override init() {
         super.init()
@@ -2778,7 +2785,7 @@ final class NotificationService: UNNotificationServiceExtension {
     
     // MARK: Swiftgram
     func removeEmptyNotificationsOnce() {
-        if !sgLegacyNotificationsFix {
+        if !LEGACY_NOTIFICATIONS_FIX {
             return
         }
         var emptyNotifications: [String] = []
@@ -2798,7 +2805,7 @@ final class NotificationService: UNNotificationServiceExtension {
     }
     
     func removeEmptyNotifications() {
-        if !sgLegacyNotificationsFix {
+        if !LEGACY_NOTIFICATIONS_FIX {
             return
         }
         self.notificationRemovalTries += 1
@@ -2830,7 +2837,6 @@ final class NotificationService: UNNotificationServiceExtension {
         })
         
     }
-    //
     
     override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         let episode = String(UInt32.random(in: 0 ..< UInt32.max), radix: 16)
@@ -2862,13 +2868,12 @@ final class NotificationService: UNNotificationServiceExtension {
                         strongSelf.contentHandler = nil
                         
                         if let content = content.with({ $0 }) {
-                            strongSelf.removeEmptyNotificationsOnce() // MARK: Swiftgram
-                            contentHandler(content.generate())
                             // MARK: Swiftgram
+                            strongSelf.removeEmptyNotificationsOnce()
+                            contentHandler(content.generate())
                             if content.isEmpty {
                                 strongSelf.removeEmptyNotifications()
                             }
-                            //
                         } else if let initialContent = strongSelf.initialContent {
                             contentHandler(initialContent)
                         }
@@ -3330,13 +3335,12 @@ extension Customoji {
     }
 }
 
-// MARK: Swiftgram
 extension NotificationContent {
     var forceIsEmpty: Bool {
         if self.sgStatus.status > 1 && !self.isEmpty {
             if self.isPinned {
-                var desiredAction = sgPinnedMessageAction
-                if let chatId = chatId, let exceptionAction = sgPinnedMessageActionExceptions["\(chatId)"] {
+                var desiredAction = PINNED_MESSAGE_ACTION
+                if let chatId = chatId, let exceptionAction = PINNED_MESSAGE_ACTION_EXCEPTIONS["\(chatId)"] {
                     desiredAction = exceptionAction
                 }
                 if desiredAction == "disabled" {
@@ -3344,8 +3348,8 @@ extension NotificationContent {
                 }
             }
             if self.isMentionOrReply {
-                var desiredAction = sgMentionAndReplyAction
-                if let chatId = chatId, let exceptionAction = sgMentionAndReplyActionExceptions["\(chatId)"] {
+                var desiredAction = MENTION_AND_REPLY_ACTION
+                if let chatId = chatId, let exceptionAction = MENTION_AND_REPLY_ACTION_EXCEPTIONS["\(chatId)"] {
                     desiredAction = exceptionAction
                 }
                 if desiredAction == "disabled" {
@@ -3358,8 +3362,8 @@ extension NotificationContent {
     var forceIsSilent: Bool {
         if self.sgStatus.status > 1 && !self.silent {
             if self.isPinned {
-                var desiredAction = sgPinnedMessageAction
-                if let chatId = chatId, let exceptionAction = sgPinnedMessageActionExceptions["\(chatId)"] {
+                var desiredAction = PINNED_MESSAGE_ACTION
+                if let chatId = chatId, let exceptionAction = PINNED_MESSAGE_ACTION_EXCEPTIONS["\(chatId)"] {
                     desiredAction = exceptionAction
                 }
                 if desiredAction == "silenced" {
@@ -3367,8 +3371,8 @@ extension NotificationContent {
                 }
             }
             if self.isMentionOrReply {
-                var desiredAction = sgMentionAndReplyAction
-                if let chatId = chatId, let exceptionAction = sgMentionAndReplyActionExceptions["\(chatId)"] {
+                var desiredAction = MENTION_AND_REPLY_ACTION
+                if let chatId = chatId, let exceptionAction = MENTION_AND_REPLY_ACTION_EXCEPTIONS["\(chatId)"] {
                     desiredAction = exceptionAction
                 }
                 if desiredAction == "silenced" {
@@ -3379,4 +3383,3 @@ extension NotificationContent {
         return false
     }
 }
-//

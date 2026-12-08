@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import Postbox
 import SwiftSignalKit
@@ -411,6 +412,7 @@ public final class AccountViewTracker {
     private var pendingRefreshCanSendMessagesForPeerIds: [PeerId] = []
     
     private var updatedSeenPersonalMessageIds = Set<MessageId>()
+    private var ayuMentionRepairTimes: [PeerId: Double] = [:]
     private var updatedReactionsSeenForMessageIds = Set<MessageId>()
     
     private var cachedDataContexts: [PeerId: PeerCachedDataContext] = [:]
@@ -1006,6 +1008,7 @@ public final class AccountViewTracker {
     }
     
     public func updateSeenLiveLocationForMessageIds(messageIds: Set<MessageId>) {
+    guard !AyuGramSettings.shared.snapshot.suppressRead else { return }
         self.queue.async { [self] in
             var addedMessageIds: [MessageId] = []
             let timestamp = Int32(CFAbsoluteTimeGetCurrent())
@@ -1708,8 +1711,11 @@ public final class AccountViewTracker {
     public func updateMarkMentionsSeenForMessageIds(messageIds: Set<MessageId>) {
         self.queue.async {
             var addedMessageIds: [MessageId] = []
+            // With read receipts hidden the server can mark a mention unseen again; it is
+            // consumed again on the next view (the attribute check below skips duplicates).
+            let allowRepeat = AyuGramSettings.shared.snapshot.suppressRead
             for messageId in messageIds {
-                if !self.updatedSeenPersonalMessageIds.contains(messageId) {
+                if allowRepeat || !self.updatedSeenPersonalMessageIds.contains(messageId) {
                     self.updatedSeenPersonalMessageIds.insert(messageId)
                     addedMessageIds.append(messageId)
                 }
@@ -1717,7 +1723,19 @@ public final class AccountViewTracker {
             if !addedMessageIds.isEmpty {
                 if let account = self.account {
                     let _ = (account.postbox.transaction { transaction -> Void in
-                        markMentionsSeenInteractively(transaction: transaction, ids: addedMessageIds)
+                        if AyuGramSettings.shared.snapshot.suppressRead {
+                            for id in addedMessageIds {
+                                guard allowRepeat, let message = transaction.getMessage(id) else {
+                                    continue
+                                }
+                                if message.tags.contains(.unseenPersonalMessage) || message.attributes.contains(where: { ($0 as? ConsumablePersonalMentionMessageAttribute)?.consumed == false }) {
+                                    ayuConsumeMentionLocally(transaction: transaction, id: id)
+                                    ayuDeferMentionRead(transaction: transaction, id: id)
+                                }
+                            }
+                        } else {
+                            markMentionsSeenInteractively(transaction: transaction, ids: addedMessageIds)
+                        }
                     }).start()
                 }
             }
@@ -2568,11 +2586,32 @@ public final class AccountViewTracker {
     public func unseenPersonalMessagesAndReactionCount(peerId: PeerId, threadId: Int64?) -> Signal<(mentionCount: Int32, reactionCount: Int32, pollVoteCount: Int32), NoError> {
         if let account = self.account {
             return _internal_unseenMessageCounterCounts(postbox: account.postbox, peerId: peerId, threadId: threadId)
+            |> afterNext { [weak self] counts in
+                if threadId == nil, counts.mentionCount > 0, AyuGramSettings.shared.snapshot.suppressRead {
+                    self?.ayuRepairStaleMentions(peerId: peerId)
+                }
+            }
         } else {
             return .never()
         }
     }
 
+    /// A mention counter restored by the server for mentions already read with receipts
+    /// hidden has no unseen message behind it; looking one up repairs it (at most once a minute).
+    private func ayuRepairStaleMentions(peerId: PeerId) {
+        self.queue.async {
+            guard let account = self.account else {
+                return
+            }
+            let now = CFAbsoluteTimeGetCurrent()
+            if let last = self.ayuMentionRepairTimes[peerId], now - last < 60.0 {
+                return
+            }
+            self.ayuMentionRepairTimes[peerId] = now
+            let _ = _internal_earliestUnseenPersonalMentionMessage(account: account, peerId: peerId, threadId: nil).start()
+        }
+    }
+    
     private func wrappedChatListView(signal: Signal<(ChatListView, ViewUpdateType), NoError>) -> Signal<(ChatListView, ViewUpdateType), NoError> {
         return withState(signal, { [weak self] () -> Int32 in
             if let strongSelf = self {

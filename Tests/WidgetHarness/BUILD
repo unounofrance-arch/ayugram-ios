@@ -7,7 +7,7 @@ load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
 # The widget harness: the REAL chat bubbles hosting message widgets, over the composer harness's synthetic app
-# context (Tests/ComposerHarness/AppContext). Its operating manual is CLAUDE.md here.
+# context (Tests/ComposerHarness/AppContext). Its operating manual is notes here.
 
 # Runs before every harness test: the reused test simulator would otherwise keep the previous build.
 sh_binary(

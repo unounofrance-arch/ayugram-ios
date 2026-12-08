@@ -43,7 +43,7 @@ const IOS = ['ios', [['Sources', [['WidgetSandbox', [['WidgetHost.swift', 16], [
 const AND = ['android', [['widget-sandbox', [['src', [['main', [['java', [['SandboxEngine.kt', 13], ['WidgetHost.kt', 12], ['TrustedValidator.kt', 8], ['RendererWebView.kt', 10], ['CpuBudget.kt', 2], ['JSThread.kt', 2]]], ['cpp', [['quickjs_jni.c', 7]]]]]]]]], ['demo', [['MainActivity.kt', 6], ['Bench.kt', 7], ['Corpus.kt', 1]]]]];
 const DOCS = ['docs', [['overview.md', 9], ['decisions.md', 14], ['protocol.md', 11], ['native-port-notes.md', 16], ['blitz-experiment.md', 21], ['litehtml-renderer.md', 13], ['widget-runtime-profile.md', 6]]];
 const CORPUS = ['corpus', [['compat', [['calculator.html', 2], ['tabs.html', 2], ['chart.html', 3]]], ['common', [['cards', [['01-profile-card.html', 5]]], ['heavy', [['03-nested-tree.html', 6]]]]], ['README.md', 3]]];
-const ROOT = [T, IOS, AND, DOCS, CORPUS, ['package.json', 1], ['CLAUDE.md', 8]];
+const ROOT = [T, IOS, AND, DOCS, CORPUS, ['package.json', 1], ['notes', 8]];
 let files = 0, dirs = 0;
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function node(n, depth) {

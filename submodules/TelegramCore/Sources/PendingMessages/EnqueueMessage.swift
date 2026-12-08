@@ -785,6 +785,10 @@ public func enqueueMessages(account: Account, peerId: PeerId, messages: [Enqueue
         signal = .single(messages.map { (false, $0) })
     }
     return signal
+    |> mapToSignal { messages in ayuPrepareDeletedReplies(account: account, messages: messages) }
+    |> mapToSignal { messages in ayuPrepareProtectedForwards(account: account, peerId: peerId, messages: messages) }
+    |> mapToSignal { messages in ayuPrepareEmojiLinks(account: account, peerId: peerId, messages: messages) }
+    |> mapToSignal { messages in ayuPrepareGhostSending(account: account, peerId: peerId, messages: messages) }
     |> mapToSignal { messages -> Signal<[MessageId?], NoError> in
         return account.postbox.transaction { transaction -> ([MessageId?], [MessageId]) in
             var resultIds = Array<MessageId?>(repeating: nil, count: messages.count)
@@ -812,6 +816,7 @@ public func enqueueMessages(account: Account, peerId: PeerId, messages: [Enqueue
                 for i in 0 ..< min(normalIds.count, normalMessageIndices.count) {
                     resultIds[normalMessageIndices[i]] = normalIds[i]
                 }
+                ayuCreateGhostMirrors(transaction: transaction, accountPeerId: account.peerId, ids: normalIds.compactMap { $0 })
             }
 
             return (resultIds, ephemeralMessageIds)

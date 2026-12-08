@@ -1,4 +1,6 @@
 // MARK: Swiftgram
+import ChatListUI
+import BrowserUI
 import StoreKit
 import SGIAP
 import SGAPI
@@ -6,12 +8,12 @@ import SGDeviceToken
 import SGAPIToken
 
 import SGActionRequestHandlerSanitizer
-import SGGHSettings
 import SGAPIWebSettings
 import SGLogging
+import SGAppGroupIdentifier
 import SGStrings
 import SGSimpleSettings
-//
+import SGSettingsUI
 import UIKit
 import SwiftSignalKit
 import Display
@@ -322,7 +324,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         let appGroupName = "group.\(baseAppBundleId)"
 
         let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
-        configuration.sharedContainerIdentifier = appGroupName
+        // Without the app group entitlement (sideloaded installs) the shared container does not exist.
+        if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) != nil {
+            configuration.sharedContainerIdentifier = appGroupName
+        }
         configuration.isDiscretionary = false
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
         self.urlSessions.append(session)
@@ -457,19 +462,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         self.window = window
         self.nativeWindow = window
         // MARK: Swiftgram
-        NSLog("[SG.Launch] Window created; checking recovery settings")
-        let sgPresentRecovery: SGResetPresenter = { [weak window] controller, completion in
-            window?.rootViewController?.present(controller, animated: false, completion: completion)
-        }
-        if sgHardReset(present: sgPresentRecovery, beforePresent: { self.window?.makeKeyAndVisible() }) {
+        if sgHardReset(present: self.mainWindow?.presentNative, beforePresent: { self.window?.makeKeyAndVisible() }) {
             return true
         }
-        if sgDBResetIfNeeded(present: sgPresentRecovery, beforePresent: { self.window?.makeKeyAndVisible() }) {
-            return true
-        }
-        NSLog("[SG.Launch] Starting crash collector")
-        CrashReportCollector.shared.start()
-        NSLog("[SG.Launch] Starting normal initialization")
         //
         
         hostView.containerView.layer.addSublayer(MetalEngine.shared.rootLayer)
@@ -591,13 +586,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         
         let baseAppBundleId = Bundle.main.bundleIdentifier!
         let appGroupName = "group.\(baseAppBundleId)"
-        NSLog("[SG.Launch] Configuring passcode environment") // MARK: Swiftgram
         try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .mainApp, biometricKeychainService: walletBiometricKeychainService), privateAccessGroup: {
             BuildConfig.keychainAccessGroup(baseAppBundleId: baseAppBundleId)
         })
-        NSLog("[SG.Launch] Resolving app-group container") // MARK: Swiftgram
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
-        NSLog("[SG.Launch] App-group container resolved: \(maybeAppGroupUrl != nil)") // MARK: Swiftgram
+        let maybeAppGroupUrl = sgAppGroupContainerURL(appGroupName)
         
         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
         self.buildConfig = buildConfig
@@ -750,11 +742,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         } else {
             rootPath = rootPathForBasePath(appGroupUrl.path)
         }
-        NSLog("[SG.Launch] Data root resolved; starting app-group upgrades") // MARK: Swiftgram
         if !isUITest {
-            performAppGroupUpgrades(appGroupPath: appGroupUrl.path, rootPath: rootPath)
+        performAppGroupUpgrades(appGroupPath: appGroupUrl.path, rootPath: rootPath)
+        AyuGramSessionLog.log("launch bundle=\(baseAppBundleId) storage=\(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) != nil ? "group" : "fallback") metadata=\(FileManager.default.fileExists(atPath: rootPath + "/accounts-metadata")) key=\(FileManager.default.fileExists(atPath: rootPath + "/.tempkey"))")
         }
-        NSLog("[SG.Launch] App-group upgrades complete; initializing encryption and temporary storage") // MARK: Swiftgram
         
         let deviceSpecificEncryptionParameters = BuildConfig.deviceSpecificEncryptionParameters(rootPath, baseAppBundleId: baseAppBundleId)
         let encryptionParameters = ValueBoxEncryptionParameters(forceEncryptionIfNoSet: false, key: ValueBoxEncryptionParameters.Key(data: deviceSpecificEncryptionParameters.key)!, salt: ValueBoxEncryptionParameters.Salt(data: deviceSpecificEncryptionParameters.salt)!)
@@ -785,16 +776,11 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             writeAbilityTestSuccess = false
         }
         
-        // MARK: Swiftgram
-        let sgFreeBytes = (try? FileManager.default.attributesOfFileSystem(forPath: appGroupUrl.path)[.systemFreeSize]) as? NSNumber
-        NSLog("[SG.Launch] Storage write test: \(writeAbilityTestSuccess); free bytes: \(sgFreeBytes?.int64Value ?? -1)")
-        //
         if !writeAbilityTestSuccess {
             let alertController = UIAlertController(title: nil, message: "The device does not have sufficient free space.", preferredStyle: .alert)
             alertController.addAction(UIAlertAction(title: "OK", style: .default, handler: { _ in
                 preconditionFailure()
             }))
-            self.window?.makeKeyAndVisible() // MARK: Swiftgram
             self.mainWindow?.presentNative(alertController)
             
             return true
@@ -1056,7 +1042,23 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 
                 // MARK: Swiftgram
                 icons = [
-                    PresentationAppIcon(name: "SGDefault", imageName: "SGDefault", isDefault: true),
+                    PresentationAppIcon(name: "AyuClassic", imageName: "AyuClassic", isDefault: true),
+                    PresentationAppIcon(name: "AyuPurple", imageName: "AyuPurple"),
+                    PresentationAppIcon(name: "AyuRed", imageName: "AyuRed"),
+                    // Official Telegram icons
+                    PresentationAppIcon(name: "BlueIcon", imageName: "BlueIcon"),
+                    PresentationAppIcon(name: "New2", imageName: "New2"),
+                    PresentationAppIcon(name: "New1", imageName: "New1"),
+                    PresentationAppIcon(name: "BlackIcon", imageName: "BlackIcon"),
+                    PresentationAppIcon(name: "BlueClassicIcon", imageName: "BlueClassicIcon"),
+                    PresentationAppIcon(name: "BlackClassicIcon", imageName: "BlackClassicIcon"),
+                    PresentationAppIcon(name: "BlueFilledIcon", imageName: "BlueFilledIcon"),
+                    PresentationAppIcon(name: "BlackFilledIcon", imageName: "BlackFilledIcon"),
+                    PresentationAppIcon(name: "WhiteFilledIcon", imageName: "WhiteFilledIcon"),
+                    PresentationAppIcon(name: "Premium", imageName: "Premium"),
+                    PresentationAppIcon(name: "PremiumTurbo", imageName: "PremiumTurbo"),
+                    PresentationAppIcon(name: "PremiumBlack", imageName: "PremiumBlack"),
+                    PresentationAppIcon(name: "SGDefault", imageName: "SGDefault"),
                     PresentationAppIcon(name: "SGBlack", imageName: "SGBlack"),
                     PresentationAppIcon(name: "SGLegacy", imageName: "SGLegacy"),
                     PresentationAppIcon(name: "SGInverted", imageName: "SGInverted"),
@@ -1064,20 +1066,17 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     PresentationAppIcon(name: "SGNight", imageName: "SGNight"),
                     PresentationAppIcon(name: "SGSky", imageName: "SGSky"),
                     PresentationAppIcon(name: "SGTitanium", imageName: "SGTitanium"),
-                    PresentationAppIcon(isSGPro: true, name: "SGPro", imageName: "SGPro"),
-                    PresentationAppIcon(isSGPro: true, name: "SGDay", imageName: "SGDay"),
-                    PresentationAppIcon(isSGPro: true, name: "SGGold", imageName: "SGGold"),
-                    SGSimpleSettings.shared.duckyAppIconAvailable ? PresentationAppIcon(isSGPro: true, name: "SGDucky", imageName: "SGDucky") : PresentationAppIcon(name: "", imageName: ""), // Empty
+                    PresentationAppIcon(name: "SGPro", imageName: "SGPro"),
+                    PresentationAppIcon(name: "SGDay", imageName: "SGDay"),
+                    PresentationAppIcon(name: "SGGold", imageName: "SGGold"),
+                    PresentationAppIcon(name: "SGDucky", imageName: "SGDucky"),
                     PresentationAppIcon(name: "SGNeon", imageName: "SGNeon"),
                     PresentationAppIcon(name: "SGNeonBlue", imageName: "SGNeonBlue"),
                     PresentationAppIcon(name: "SGGlass", imageName: "SGGlass"),
                     PresentationAppIcon(name: "SGSparkling", imageName: "SGSparkling"),
+                    PresentationAppIcon(name: "SGBeta", imageName: "SGBeta"),
                 ]
-
-                if Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" {
-                    icons.append(PresentationAppIcon(name: "SGBeta", imageName: "SGBeta"))
-                }
-                //
+                // AyuGram: every bundled icon is available without Telegram Premium or Swiftgram Pro.
                 
                 return icons
             } else {
@@ -1085,16 +1084,21 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
         }, getAlternateIconName: {
             if #available(iOS 10.3, *) {
-                return application.alternateIconName
+                return AyuGramIconSettings.selectedName ?? application.alternateIconName
             } else {
                 return nil
             }
         }, requestSetAlternateIconName: { name, completion in
+            AyuGramIconSettings.set(name)
+            NotificationCenter.default.post(name: Notification.Name("AyuGram.AppIcon.didChange"), object: nil)
+            guard application.supportsAlternateIcons else { completion(false); return }
             application.setAlternateIconName(name, completionHandler: { error in
                 if let error = error {
                    Logger.shared.log("App \(self.episodeId)", "failed to set alternate icon with error \(error.localizedDescription)")
                 }
-                completion(error == nil)
+                DispatchQueue.main.async {
+                    completion(error == nil)
+                }
             })
         }, forceOrientation: { orientation in
             let value = orientation.rawValue
@@ -1122,7 +1126,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
         }, chatReadsHeld: self.chatReadHold.isHeld)
         
-        NSLog("[SG.Launch] Scheduling account-manager initialization") // MARK: Swiftgram
         let accountManager: AccountManager<TelegramAccountManagerTypes> = setupAccountManager(basePath: rootPath + "/accounts-metadata", isTemporary: false, isReadOnly: false, useCaches: true, removeDatabaseOnError: true, resetLocalSecrets: {
             try resetWalletLocalSecrets()
         })
@@ -1173,9 +1176,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         self.pushRegistry = pushRegistry
         pushRegistry.delegate = self
 
-        NSLog("[SG.Launch] Waiting for initial account records (synchronous)") // MARK: Swiftgram
         self.accountManagerState = extractAccountManagerState(records: accountManager._internalAccountRecordsSync())
-        NSLog("[SG.Launch] Initial account records loaded") // MARK: Swiftgram
         let _ = (accountManager.accountRecords()
         |> deliverOnMainQueue).start(next: { view in
             self.accountManagerState = extractAccountManagerState(records: view)
@@ -1194,7 +1195,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }
         |> deliverOnMainQueue
         |> mapToSignal { [self] accountManager, initialPresentationDataAndSettings -> Signal<(SharedApplicationContext, LoggingSettings), NoError> in
-            NSLog("[SG.Launch] Initial presentation settings loaded") // MARK: Swiftgram
             self.mainWindow?.hostView.containerView.backgroundColor =  initialPresentationDataAndSettings.presentationData.theme.chatList.backgroundColor
             
             let legacyBasePath = appGroupUrl.path
@@ -1396,7 +1396,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
         }
         self.sharedContextPromise.set(sharedContextSignal
-        |> mapToSignal { sharedApplicationContext, loggingSettings -> Signal<SharedApplicationContext, NoError> in
+        |> mapToSignal { pair -> Signal<SharedApplicationContext, NoError> in
+            let (sharedApplicationContext, loggingSettings) = pair
             Logger.shared.logToFile = loggingSettings.logToFile
             Logger.shared.logToConsole = loggingSettings.logToConsole
             Logger.shared.redactSensitiveData = loggingSettings.redactSensitiveData
@@ -1481,7 +1482,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             |> deliverOnMainQueue
             |> map { accountAndSettings -> AuthorizedApplicationContext? in
                 return accountAndSettings.flatMap { context, callListSettings in
-                    return AuthorizedApplicationContext(sharedApplicationContext: sharedApplicationContext, mainWindow: self.mainWindow, context: context as! AccountContextImpl, accountManager: sharedApplicationContext.sharedContext.accountManager, showContactsTab: callListSettings.showContactsTab, /* MARK: Swiftgram */ showCallsTab: callListSettings.showTab, reinitializedNotificationSettings: {
+                    return AuthorizedApplicationContext(sharedApplicationContext: sharedApplicationContext, mainWindow: self.mainWindow, context: context as! AccountContextImpl, accountManager: sharedApplicationContext.sharedContext.accountManager, showContactsTab: callListSettings.showContactsTab, showCallsTab: callListSettings.showTab, reinitializedNotificationSettings: {
                         let _ = (self.context.get()
                         |> take(1)
                         |> deliverOnMainQueue).start(next: { context in
@@ -1558,6 +1559,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             var network: Network?
             if let context = context {
                 network = context.context.account.network
+                // MARK: Swiftgram
+                sgDBResetIfNeeded(databasePath: context.context.sharedContext.accountManager.basePath + "/db", present: self.mainWindow?.presentNative)
             }
             
             Logger.shared.log("App \(self.episodeId)", "received context \(String(describing: context)) account \(String(describing: context?.context.account.id)) network \(String(describing: network))")
@@ -1582,7 +1585,18 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                         print("Application: context took \(readyTime) to become ready")
                     }
                     print("Launch to ready took \((CFAbsoluteTimeGetCurrent() - launchStartTime) * 1000.0) ms")
-                    NSLog("[SG.Launch] Authorized context ready after \(CFAbsoluteTimeGetCurrent() - launchStartTime) seconds") // MARK: Swiftgram
+                    ayuGramOpenWebSearch = { context, query in
+                        guard let navigationController = context.sharedContext.mainWindow?.viewController as? NavigationController else {
+                            return
+                        }
+                        var components = URLComponents(string: "https://www.google.com/search")
+                        components?.queryItems = [URLQueryItem(name: "q", value: query)]
+                        guard let url = components?.url else {
+                            return
+                        }
+                        navigationController.view.endEditing(true)
+                        navigationController.pushViewController(BrowserScreen(context: context, subject: .webPage(url: url.absoluteString)))
+                    }
 
                     self.mainWindow.debugAction = nil
                     self.mainWindow.viewController = context.rootController
@@ -1612,18 +1626,12 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     self.registerForNotifications(context: context.context, authorize: authorizeNotifications)
                     
                     self.resetIntentsIfNeeded(context: context.context)
-                    // MARK: Swiftgram - Disable automatic prompts to send crash logs to the upstream bot.
-                    #if false
-                    self.crashReportPromptDisposable.set(setupCrashReportPrompt(context: context.context, isInternalBuild: buildConfig.isInternalBuild, navigationController: context.rootController, present: { [weak appDelegate = self, weak applicationContext = context] controller in
-                        guard let appDelegate, let applicationContext, appDelegate.contextValue === applicationContext else { return }
-                        appDelegate.mainWindow.present(controller, on: .root)
-                    }))
-                    #endif
-                    //
                     
                     // MARK: Swiftgram
                     updateSGWebSettingsInteractivelly(context: context.context)
-                    updateSGGHSettingsInteractivelly(context: context.context)
+                    // Push: the relay subscription has to exist even if the settings row was
+                    // never opened, so it is registered on every launch.
+                    let _ = ayuGramEnablePushFromSettings(account: context.context.account).startStandalone()
                     let _ = (context.context.sharedContext.presentationData.start(next: { presentationData in
                         SGLocalizationManager.shared.downloadLocale(presentationData.strings.baseLanguageCode)
                     }))
@@ -1634,8 +1642,11 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                             let _ = await self.fetchSGStatus(primaryContext: primaryContext)
                         }
                     }
-                    //
                     
+                    self.crashReportPromptDisposable.set(setupCrashReportPrompt(context: context.context, isInternalBuild: buildConfig.isInternalBuild, navigationController: context.rootController, present: { [weak appDelegate = self, weak applicationContext = context] controller in
+                        guard let appDelegate, let applicationContext, appDelegate.contextValue === applicationContext else { return }
+                        appDelegate.mainWindow.present(controller, on: .root)
+                    }))
                 }))
             } else {
                 self.mainWindow.viewController = nil
@@ -1715,7 +1726,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         if #available(iOS 13.0, *) {
             self.setupIAP()
         }
-        //
 
 
         let logoutDataSignal: Signal<(AccountManager, Set<PeerId>), NoError> = self.sharedContextPromise.get()
@@ -1801,7 +1811,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         
         if let url = launchOptions?[.url] {
             if let url = url as? URL, url.scheme == "tg" || url.scheme == "ton" || url.scheme == buildConfig.appSpecificUrlScheme || WalletContext.isTonConnectUrl(url.absoluteString) {
-                self.openUrlWhenReady(url: sgActionRequestHandlerSanitizer(url), external: true) // MARK: Swiftgram
+                self.openUrlWhenReady(url: sgActionRequestHandlerSanitizer(url), external: true)
             } else if let urlString = url as? String, urlString.lowercased().hasPrefix("tg:") || urlString.lowercased().hasPrefix("ton:") || urlString.lowercased().hasPrefix("\(buildConfig.appSpecificUrlScheme):") || WalletContext.isTonConnectUrl(urlString), let url = URL(string: urlString) {
                 self.openUrlWhenReady(url: url, external: true)
             }
@@ -2259,6 +2269,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
 
     func handleDidEnterBackground() {
+        // The relay stops suppressing banners once the app leaves the screen.
+        ayuGramPushSetForeground(false)
         let _ = (self.sharedContextPromise.get()
         |> take(1)
         |> deliverOnMainQueue).start(next: { sharedApplicationContext in
@@ -2329,7 +2341,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     func runForegroundTasks() {
         
         
-        var sgTasksLaunched: Bool = false // MARK: Swiftgram
+        var sgTasksLaunched: Bool = false
         
         let _ = (self.sharedContextPromise.get()
         |> take(1)
@@ -2341,10 +2353,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     // MARK: Swiftgram
                     if !sgTasksLaunched {
                         updateSGWebSettingsInteractivelly(context: context)
-                        updateSGGHSettingsInteractivelly(context: context)
                         sgTasksLaunched = true
                     }
-                    //
                     (context.downloadedMediaStoreManager as? DownloadedMediaStoreManagerImpl)?.runTasks()
                 }
             })
@@ -2352,6 +2362,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
 
     func handleDidBecomeActive() {
+        // While the app is on screen the relay skips the banner: the message is already visible.
+        ayuGramPushSetForeground(true)
         self.isInForegroundValue = true
         self.isInForegroundPromise.set(true)
         self.isActiveValue = true
@@ -2945,7 +2957,42 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
         }
         |> deliverOnMainQueue).start(next: { sharedContext, context, authContext in
-            let url = sgActionRequestHandlerSanitizer(url) // MARK: Swiftgram
+            // AyuGram: Bark notifications open the app with this scheme; ayugram://chat?user=ID
+            // (or chat=ID, channel=ID) also opens that chat.
+            if url.scheme?.lowercased() == "ayugram" {
+                if url.host == "chat", let context, let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems {
+                    var peerId: PeerId?
+                    var messageNumber: Int32?
+                    var accountTag: String?
+                    for item in items {
+                        if item.name == "msg", let value = item.value.flatMap({ Int32($0) }), value > 0 {
+                            messageNumber = value
+                            continue
+                        }
+                        guard let value = item.value.flatMap({ Int64($0) }) else {
+                            continue
+                        }
+                        switch item.name {
+                        case "user":
+                            peerId = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(value))
+                        case "chat":
+                            peerId = PeerId(namespace: Namespaces.Peer.CloudGroup, id: PeerId.Id._internalFromInt64Value(value))
+                        case "channel":
+                            peerId = PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(value))
+                        default:
+                            break
+                        }
+                    }
+                    if let peerId {
+                        let messageId = messageNumber.flatMap { MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: $0) }
+                        let sharedContext = context.context.sharedContext
+                        let currentAccountId = context.context.account.id
+                        sharedContext.navigateToChat(accountId: currentAccountId, peerId: peerId, messageId: messageId)
+                    }
+                }
+                return
+            }
+            let url = sgActionRequestHandlerSanitizer(url)
             if let authContext = authContext, let confirmationCode = parseConfirmationCodeUrl(sharedContext: sharedContext, url: url) {
                 authContext.rootController.applyConfirmationCode(confirmationCode)
             } else if let context = context {
@@ -3403,7 +3450,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 } else {
                     if let (peerId, threadId) = peerIdFromNotification(response.notification) {
                         var messageId: MessageId? = nil
-                        if response.notification.request.content.categoryIdentifier == "c" || response.notification.request.content.categoryIdentifier == "t" {
+                        if response.notification.request.content.categoryIdentifier == "c" || response.notification.request.content.categoryIdentifier == "ayu-c" || response.notification.request.content.categoryIdentifier == "t" {
                             messageId = messageIdFromNotification(peerId: peerId, notification: response.notification)
                         }
                         let storyId = storyIdFromNotification(peerId: peerId, notification: response.notification)
@@ -3563,7 +3610,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                                     groupRepliableMediaMessageCategory,
                                     storyCategory,
                                     storyReactionCategory,
-                                    callUnlockVideoCategory
+                                    callUnlockVideoCategory,
+                                    UNNotificationCategory(identifier: "ayu-r", actions: [reply], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hiddenContentString, options: carPlayOptions),
+                                    UNNotificationCategory(identifier: "ayu-gr", actions: [reply], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hiddenContentString, options: carPlayOptions),
+                                    UNNotificationCategory(identifier: "ayu-c", actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hiddenContentString, options: options)
                                 ])
                                 
                                 Logger.shared.log("App \(self.episodeId)", "register for notifications: invoke registerForRemoteNotifications")
@@ -3888,18 +3938,6 @@ final class UpdateSettings: Codable, Equatable {
     }
 }
 
-private final class NavigationBarOverflowMenuReferenceSource: ContextReferenceContentSource {
-    private let sourceView: UIView
-
-    init(sourceView: UIView) {
-        self.sourceView = sourceView
-    }
-
-    func transitionInfo() -> ContextControllerReferenceViewInfo? {
-        return ContextControllerReferenceViewInfo(referenceView: self.sourceView, contentAreaInScreenSpace: mainWindowScreenBounds)
-    }
-}
-
 // MARK: Swiftgram
 @available(iOS 13.0, *)
 extension AppDelegate {
@@ -4075,4 +4113,15 @@ extension AppDelegate {
 //        }
     }
 }
-//
+
+private final class NavigationBarOverflowMenuReferenceSource: ContextReferenceContentSource {
+    private let sourceView: UIView
+
+    init(sourceView: UIView) {
+        self.sourceView = sourceView
+    }
+
+    func transitionInfo() -> ContextControllerReferenceViewInfo? {
+        return ContextControllerReferenceViewInfo(referenceView: self.sourceView, contentAreaInScreenSpace: mainWindowScreenBounds)
+    }
+}

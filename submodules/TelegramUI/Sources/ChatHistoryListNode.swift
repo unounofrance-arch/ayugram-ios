@@ -1,4 +1,4 @@
-import SGSimpleSettings // MARK: Swiftgram
+import SGSimpleSettings
 import Foundation
 import UIKit
 import SwiftSignalKit
@@ -366,10 +366,8 @@ final class ChatHistoryTransactionOpaqueState {
 }
 
 private func extractAssociatedData(
-    // MARK: Swiftgram
     translateToLanguageSG: String?,
     translationSettings: TranslationSettings,
-    //
     chatLocation: ChatLocation,
     view: MessageHistoryView,
     automaticDownloadNetworkType: MediaAutoDownloadNetworkType,
@@ -1098,7 +1096,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
         self.messageTransitionNode = messageTransitionNode
         self.mode = mode
         
-        if SGSimpleSettings.shared.disableSnapDeletionEffect { self.allowDustEffect = false } // MARK: Swiftgram
+        if SGSimpleSettings.shared.disableSnapDeletionEffect { self.allowDustEffect = false }
         if let data = context.currentAppConfiguration.with({ $0 }).data {
             if let _ = data["ios_killswitch_disable_unread_alignment"] {
                 self.enableUnreadAlignment = false
@@ -1115,6 +1113,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
         
         self.prefetchManager = InChatPrefetchManager(context: context)
         
+        let adMessagesContext = AyuGramSettings.shared.extra.disableAds ? nil : adMessagesContext
         self.adMessagesContext = adMessagesContext
         var adMessages: Signal<(interPostInterval: Int32?, messages: [Message], startDelay: Int32?, betweenDelay: Int32?), NoError>
         if case .bubbles = mode, let adMessagesContext {
@@ -1297,7 +1296,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
         }
         self.translationProcessingManager.process = { [weak self, weak context] messageIds in
             if let context, let translationLang = self?.translationLang {
-                let _ = translateMessageIds(context: context, messageIds: Array(messageIds.map(\.messageId)), fromLang: translationLang.fromLang, toLang: translationLang.toLang).startStandalone()
+                let _ = translateMessageIds(context: context, messageIds: Array(messageIds.map(\.messageId)), fromLang: translationLang.fromLang, toLang: translationLang.toLang, viaText: !context.isPremium || SGSimpleSettings.shared.translationBackend == SGSimpleSettings.TranslationBackend.gtranslate.rawValue).startStandalone()
             }
         }
         self.factCheckProcessingManager.process = { [weak context] messageIds in
@@ -2225,7 +2224,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
         var measure_isFirstTime = true
         let messageViewQueue = Queue.mainQueue()
         let historyViewTransitionDisposable = (combineLatest(queue: messageViewQueue,
-            self.context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.translationSettings]) |> take(1), // MARK: Swiftgram
+            self.context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.translationSettings]) |> take(1),
             historyViewUpdate |> debug_measureTimeToFirstEvent(label: "chatHistoryNode_historyViewUpdate"),
             self.chatPresentationDataPromise.get() |> debug_measureTimeToFirstEvent(label: "chatHistoryNode_chatPresentationData"),
             selectedMessages |> debug_measureTimeToFirstEvent(label: "chatHistoryNode_selectedMessages"),
@@ -2264,14 +2263,12 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
                 #endif
             }
             
-            // MARK: Swiftgram
             let translationSettings: TranslationSettings
             if let current = sharedData.entries[ApplicationSpecificSharedDataKeys.translationSettings]?.get(TranslationSettings.self) {
                 translationSettings = current
             } else {
                 translationSettings = TranslationSettings.defaultSettings
             }
-            //
             
             func applyHole() {
                 Queue.mainQueue().async {
@@ -2484,7 +2481,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
                         }
                     } else if case let .cachedPeerData(_, cachedData) = entry, let cachedUserData = cachedData as? CachedUserData {
                         if !isCopyProtectionEnabled {
-                            isCopyProtectionEnabled = cachedUserData.flags.contains(.copyProtectionEnabled) || cachedUserData.flags.contains(.myCopyProtectionEnabled)
+                            isCopyProtectionEnabled = !ayuGramIgnoresCopyProtection() && (cachedUserData.flags.contains(.copyProtectionEnabled) || cachedUserData.flags.contains(.myCopyProtectionEnabled))
                         }
                     }
                 }
@@ -2506,12 +2503,10 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
                     languageCode = normalizeTranslationLanguage(languageCode)
                     let translateToLanguageSG = languageCode
                 // }
-                // MARK: Swiftgram
                 var translateToLanguage: (fromLang: String, toLang: String)?
                 if let translationState, (isPremium || autoTranslate || true) && translationState.isEnabled {
                     translateToLanguage = (normalizeTranslationLanguage(translationState.fromLang), normalizeTranslationLanguage(languageCode))
                 }
-                //
                 
                 let isSuspiciousPeer = (data.cachedData as? CachedUserData)?.isSuspiciousPeer ?? false
                 
@@ -3510,7 +3505,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
                         var hasUnconsumedContent = false
                         // An unseen mention, as the counter index has it (`messageCounterKinds`).
                         for attribute in message.attributes {
-                            if let attribute = attribute as? ConsumablePersonalMentionMessageAttribute, !attribute.consumed, !attribute.pending {
+                            if let attribute = attribute as? ConsumablePersonalMentionMessageAttribute, AyuGramSettings.shared.snapshot.suppressRead || (!attribute.consumed && !attribute.pending) {
                                 hasUnconsumedMention = true
                             }
                         }
@@ -3635,7 +3630,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
                             var factCheckRequired = false
                             // An unseen mention, as the counter index has it (`messageCounterKinds`).
                             for attribute in message.attributes {
-                                if let attribute = attribute as? ConsumablePersonalMentionMessageAttribute, !attribute.consumed, !attribute.pending {
+                                if let attribute = attribute as? ConsumablePersonalMentionMessageAttribute, AyuGramSettings.shared.snapshot.suppressRead || (!attribute.consumed && !attribute.pending) {
                                     hasUnconsumedMention = true
                                 }
                             }

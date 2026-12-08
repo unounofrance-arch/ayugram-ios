@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import SwiftSignalKit
 import Postbox
@@ -205,8 +206,54 @@ public extension TelegramEngine {
         }
 
         public func setEmojiStatus(file: TelegramMediaFile?, expirationDate: Int32?) -> Signal<Never, NoError> {
-            return self.setEmojiStatusWithResult(file: file, expirationDate: expirationDate)
-            |> `catch` { _ in .complete() }
+            return self.account.postbox.transaction { transaction -> Bool in
+                transaction.getPeer(self.account.peerId)?.isPremium ?? false
+            }
+            |> mapToSignal { isPremium -> Signal<Never, NoError> in
+                let localOnly = !isPremium && AyuGramSettings.shared.client.localPremium
+                AyuGramSettings.shared.setLocalStatus(peerId: self.account.peerId.toInt64(), status: localOnly ? AyuGramLocalStatus(fileId: file?.fileId.id, expirationDate: expirationDate) : nil)
+
+                if !localOnly {
+                    return self.setEmojiStatusWithResult(file: file, expirationDate: expirationDate)
+                    |> `catch` { _ in .complete() }
+                }
+                return self.ayuApplyEmojiStatus(file: file, expirationDate: expirationDate, localOnly: true)
+            }
+        }
+
+        private func ayuApplyEmojiStatus(file: TelegramMediaFile?, expirationDate: Int32?, localOnly: Bool) -> Signal<Never, NoError> {
+            let peerId = self.account.peerId
+            
+            let remoteApply = self.account.network.request(Api.functions.account.updateEmojiStatus(emojiStatus: file.flatMap({ file in
+                var flags: Int32 = 0
+                if let _ = expirationDate {
+                    flags |= (1 << 0)
+                }
+                return Api.EmojiStatus.emojiStatus(.init(flags: flags, documentId: file.fileId.id, until: expirationDate))
+            }) ?? Api.EmojiStatus.emojiStatusEmpty))
+            |> `catch` { _ -> Signal<Api.Bool, NoError> in
+                return .single(.boolFalse)
+            }
+            |> ignoreValues
+            
+            return self.account.postbox.transaction { transaction -> Void in
+                if let file = file {
+                    transaction.storeMediaIfNotPresent(media: file)
+                    
+                    if let entry = CodableEntry(RecentMediaItem(file)) {
+                        let itemEntry = OrderedItemListEntry(id: RecentMediaItemId(file.fileId).rawValue, contents: entry)
+                        transaction.addOrMoveToFirstPositionOrderedItemListItem(collectionId: Namespaces.OrderedItemList.CloudRecentStatusEmoji, item: itemEntry, removeTailIfCountExceeds: 32)
+                    }
+                }
+                
+                if let peer = transaction.getPeer(peerId) as? TelegramUser {
+                    updatePeersCustom(transaction: transaction, peers: [localOnly ? peer.withUpdatedFlags(peer.flags) : peer.withUpdatedEmojiStatus(file.flatMap({ PeerEmojiStatus(content: .emoji(fileId: $0.fileId.id), expirationDate: expirationDate) }))], update: { _, updated in
+                        updated
+                    })
+                }
+            }
+            |> ignoreValues
+            |> then(localOnly ? .complete() : remoteApply)
         }
         
         public func updateAccountBusinessHours(businessHours: TelegramBusinessHours?) -> Signal<Never, NoError> {
@@ -340,5 +387,6 @@ public extension TelegramEngine {
         public func updateAdMessagesEnabled(enabled: Bool) -> Signal<Never, AdMessagesEnableError> {
             return _internal_updateAdMessagesEnabled(account: self.account, enabled: enabled)
         }
+
     }
 }

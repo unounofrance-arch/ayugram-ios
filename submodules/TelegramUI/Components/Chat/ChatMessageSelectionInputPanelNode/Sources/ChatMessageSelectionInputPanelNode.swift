@@ -123,11 +123,6 @@ private final class GlassButtonView: UIView {
         }
     }
     
-    /// The source for a context menu this button opens: its glass, which morphs into the menu.
-    var menuSourceView: UIView {
-        return self.backgroundView
-    }
-
     // MARK: Swiftgram
     var image: UIImage? {
         didSet {
@@ -138,6 +133,11 @@ private final class GlassButtonView: UIView {
         }
     }
     //
+    
+    /// The source for a context menu this button opens: its glass, which morphs into the menu.
+    var menuSourceView: UIView {
+        return self.backgroundView
+    }
     
     override init(frame: CGRect) {
         self.backgroundView = GlassBackgroundView()
@@ -661,7 +661,7 @@ public final class ChatMessageSelectionInputPanelNode: ChatInputPanelNode {
         buttons = [
             self.deleteButton,
             self.reportButton,
-            tagButton ?? self.tagButton,
+            self.tagButton,
             self.shareButton,
             self.cloudButton,
             self.forwardHideNamesButton,

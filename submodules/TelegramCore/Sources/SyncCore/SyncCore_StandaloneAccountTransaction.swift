@@ -302,6 +302,7 @@ public let telegramPostboxSeedConfiguration: SeedConfiguration = {
         storedMessageHistoryAnchor: { transaction, peerId, _, anchor in
             return storedMessageHistoryAnchor(transaction: transaction, peerId: peerId, anchor: anchor)
         }
+            mergeLocalMessageAttributes: ayuMergeLocalEmojiAttributes
     )
 }()
 

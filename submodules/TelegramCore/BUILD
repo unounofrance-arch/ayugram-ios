@@ -5,6 +5,7 @@ load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl
 sgdeps = [
     "//Swiftgram/SGGTranslate:SGGTranslate",
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
+    "//Swiftgram/SGTranslationLangFix:SGTranslationLangFix",
     "//Swiftgram/SGWebSettingsScheme:SGWebSettingsScheme",
     "//Swiftgram/SGGHSettingsScheme:SGGHSettingsScheme",
     "//Swiftgram/SGConfig:SGConfig",
@@ -13,11 +14,6 @@ sgdeps = [
 
 sgsrc = [
     "//Swiftgram/SGIQTP:SGIQTP",
-    # MARK: Swiftgram
-    "//Swiftgram/SGServerSuggestions:SGServerSuggestions",
-    "//Swiftgram/SGTranslate:SGTranslate",
-    "//Swiftgram/SGLocalizationInfoExtension:SGLocalizationInfoExtension",
-    #
 ]
 
 swift_library(

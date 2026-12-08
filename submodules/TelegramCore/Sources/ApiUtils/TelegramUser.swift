@@ -367,7 +367,7 @@ extension TelegramUser {
                 botInfo = BotUserInfo(flags: rhsBotInfo.flags.union(lhsBotInfo.flags.intersection(botFlagsKeptOnMinUpdate)), inlinePlaceholder: rhsBotInfo.inlinePlaceholder)
             }
             
-            let emojiStatus = rhs.emojiStatus
+            let emojiStatus = rhs.ayuServerEmojiStatus
             
             let restrictionInfo: PeerAccessRestrictionInfo? = rhs.restrictionInfo
             

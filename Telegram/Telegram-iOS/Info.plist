@@ -202,6 +202,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>telegram</string>
+				<string>ayugram</string>
 			</array>
 		</dict>
 		<dict>
@@ -232,6 +233,13 @@
 	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
+		<string>sidestore</string>
+		<string>livecontainer</string>
+		<string>altstore</string>
+		<string>feather</string>
+		<string>esign</string>
+		<string>scarlet</string>
+		<string>bark</string>
 		<string>instagram</string>
 		<string>comgooglemaps-x-callback</string>
 		<string>foursquare</string>

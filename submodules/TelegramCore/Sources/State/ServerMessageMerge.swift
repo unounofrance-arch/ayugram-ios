@@ -6,10 +6,14 @@ import Postbox
 /// unchanged, a resolved fact check over a pending one with the same hash, and unlocked paid media.
 /// (`SeedConfiguration.mergeMessageAttributes`, which Postbox applies to every update, keeps the rest.)
 /// Used by edit updates and by feed pages, which refresh posts the account may already store.
-func mergedServerMessageUpdate(previous previousMessage: Message, updated message: StoreMessage) -> StoreMessage {
+/// `ayuEdit` is AyuGram's record of the version before an edit, kept on the message.
+func mergedServerMessageUpdate(previous previousMessage: Message, updated message: StoreMessage, ayuEdit: MessageAttribute? = nil) -> StoreMessage {
     var updatedFlags = message.flags
     var updatedLocalTags = message.localTags
     var updatedAttributes = message.attributes
+    if let ayuEdit {
+        updatedAttributes.append(ayuEdit)
+    }
     if previousMessage.localTags.contains(.OutgoingLiveLocation) {
         updatedLocalTags.insert(.OutgoingLiveLocation)
     }

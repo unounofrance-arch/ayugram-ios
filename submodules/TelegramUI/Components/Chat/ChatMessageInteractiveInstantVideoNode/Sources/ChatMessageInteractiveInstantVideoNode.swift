@@ -232,7 +232,6 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
     }
     
     deinit {
-        self.transcribeDisposable?.dispose()
         self.fetchDisposable.dispose()
         self.playbackStatusDisposable.dispose()
         self.playerStatusDisposable.dispose()

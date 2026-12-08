@@ -1,6 +1,6 @@
-import SGStrings // MARK: Swiftgram
-import SGSimpleSettings // MARK: Swiftgram
-import TranslateUI // MARK: Swiftgram
+import SGStrings
+import SGSimpleSettings
+import TranslateUI
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -150,7 +150,7 @@ private func contentNodeMessagesAndClassesForItem(_ item: ChatMessageItem) -> ([
     
     outer: for (message, itemAttributes) in item.content {
         for attribute in message.attributes {
-            if let attribute = attribute as? RestrictedContentMessageAttribute, attribute.platformText(platform: "ios", contentSettings: item.context.currentContentSettings.with { $0 }, chatId: message.author?.id.id._internalGetInt64Value()) != nil { // MARK: Swiftgram
+            if let attribute = attribute as? RestrictedContentMessageAttribute, attribute.platformText(platform: "ios", contentSettings: item.context.currentContentSettings.with { $0 }, chatId: message.author?.id.id._internalGetInt64Value()) != nil {
                 result.append((message, ChatMessageRestrictedBubbleContentNode.self, itemAttributes, BubbleItemAttributes(isAttachment: false, neighborType: .text, neighborSpacing: .default)))
                 needReactions = false
                 break outer
@@ -160,7 +160,7 @@ private func contentNodeMessagesAndClassesForItem(_ item: ChatMessageItem) -> ([
             }
         }
         
-        var messageMedia = message.media
+        var messageMedia = message.ayuDisplayMedia
         if let updatingMedia = itemAttributes.updatingMedia, messageMedia.isEmpty, case let .update(media) = updatingMedia.media {
             messageMedia.append(media.media)
         }
@@ -427,7 +427,6 @@ private func contentNodeMessagesAndClassesForItem(_ item: ChatMessageItem) -> ([
                         )
                         message = message.withUpdatedAttributes(newAttributes)
                     }
-                    //
                     
                     
                     if isMediaInverted {
@@ -877,6 +876,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
     private var ephemeralBadgeTextNode: TextNode?
     private var ephemeralBadgeIconNode: UIImageView?
 
+    private let ayuOwnerBadge = UIImageView(image: ayuGramOwnerBadgeImage())
     private var credibilityIconView: ComponentHostView<Empty>?
     private var credibilityIconComponent: EmojiStatusComponent?
     private var credibilityIconContent: EmojiStatusComponent.Content?
@@ -938,10 +938,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
     private var summarizeButtonNode: ChatMessageShareButton?
     private var shareButtonNode: ChatMessageShareButton?
     
-    // MARK: Swiftgram
     private var quickTranslateButtonNode: ChatMessageShareButton?
     public var needsQuickTranslateButton: Bool = false /* SGSimpleSettings.defaultValues[SGSimpleSettings.Keys.quickTranslateButton.rawValue] as! Bool*/
-    //
     
     private let messageAccessibilityArea: AccessibilityAreaNode
 
@@ -1516,7 +1514,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 if let quickTranslateButtonNode = strongSelf.quickTranslateButtonNode, quickTranslateButtonNode.frame.contains(point) {
                     return .fail
                 }
-                //
                 
                 if let actionButtonsNode = strongSelf.actionButtonsNode {
                     if let _ = actionButtonsNode.hitTest(strongSelf.view.convert(point, to: actionButtonsNode.view), with: nil) {
@@ -2120,12 +2117,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         }
         
         let isFailed = item.content.firstMessage.effectivelyFailed(timestamp: item.context.account.network.getApproximateRemoteTimestamp())
-
-        // Resolved here rather than at its point of use below, because allowFullWidth and
-        // needsShareButton are both consumed before the bubble width is computed. The function
-        // depends only on `item`, so hoisting it is safe.
-        let (contentNodeMessagesAndClasses, needSeparateContainers, needReactions, isUnsupportedContent) = contentNodeMessagesAndClassesForItem(item)
-
+        
         // MARK: Swiftgram
         var sgLocalNeedsQuickTranslateButton = false /* SGSimpleSettings.defaultValues[SGSimpleSettings.Keys.quickTranslateButton.rawValue] as! Bool*/
         if let strongSelf = selfReference.value {
@@ -2135,8 +2127,12 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 }
             }
         }
-        //
         
+        // Resolved here rather than at its point of use below, because allowFullWidth and
+        // needsShareButton are both consumed before the bubble width is computed. The function
+        // depends only on `item`, so hoisting it is safe.
+        let (contentNodeMessagesAndClasses, needSeparateContainers, needReactions, isUnsupportedContent) = contentNodeMessagesAndClassesForItem(item)
+
         var needsShareButton = false
         var mayHaveSeparateCommentsButton = false // MARK: Swiftgram
         var needsSummarizeButton = false
@@ -2153,11 +2149,9 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             }
         } else if case let .replyThread(replyThreadMessage) = item.chatLocation, replyThreadMessage.effectiveTopId == item.message.id {
             needsShareButton = false
-            // MARK: Swiftgram
             if !sgLocalNeedsQuickTranslateButton {
                 allowFullWidth = true
             }
-            //
         } else if isFailed || Namespaces.Message.allNonRegular.contains(item.message.id.namespace) {
             needsShareButton = false
         } else if item.message.id.peerId == item.context.account.peerId {
@@ -2246,7 +2240,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             needsShareButton = true
         }
         for attribute in item.content.firstMessage.attributes {
-            if let attribute = attribute as? RestrictedContentMessageAttribute, attribute.platformText(platform: "ios", contentSettings: item.context.currentContentSettings.with { $0 }, chatId: item.content.firstMessage.author?.id.id._internalGetInt64Value()) != nil { // MARK: Swiftgram
+            if let attribute = attribute as? RestrictedContentMessageAttribute, attribute.platformText(platform: "ios", contentSettings: item.context.currentContentSettings.with { $0 }, chatId: item.content.firstMessage.author?.id.id._internalGetInt64Value()) != nil {
                 needsShareButton = false
                 needsSummarizeButton = false
             }
@@ -2289,14 +2283,14 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         var tmpWidth: CGFloat
         if allowFullWidth {
             tmpWidth = baseWidth
-            if (needsShareButton && !isSidePanelOpen) || isAd || sgLocalNeedsQuickTranslateButton { // MARK: Swiftgram
+            if (needsShareButton && !isSidePanelOpen) || isAd || sgLocalNeedsQuickTranslateButton {
                 tmpWidth -= 45.0
             } else {
                 tmpWidth -= 3.0
             }
         } else {
             tmpWidth = layoutConstants.bubble.maximumWidthFill.widthFor(baseWidth)
-            if ((needsShareButton && !isSidePanelOpen) || isAd || sgLocalNeedsQuickTranslateButton) && tmpWidth + 32.0 > baseWidth { // MARK: Swiftgram
+            if ((needsShareButton && !isSidePanelOpen) || isAd || sgLocalNeedsQuickTranslateButton) && tmpWidth + 32.0 > baseWidth {
                 tmpWidth = baseWidth - 32.0
             }
         }
@@ -2309,7 +2303,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         }
         
         tmpWidth -= deliveryFailedInset
-        // MARK: Swiftgram
+        // MARK: Swifgram
         let renderWideChannelPosts: Bool
         if let channel = item.message.peers[item.message.id.peerId] as? TelegramChannel, case .broadcast = channel.info, SGSimpleSettings.shared.wideChannelPosts, !(mayHaveSeparateCommentsButton && hasCommentButton(item: item)) {
             renderWideChannelPosts = true
@@ -2320,10 +2314,9 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         } else {
             renderWideChannelPosts = false
         }
-        //
         
         var maximumContentWidth = floor(tmpWidth - layoutConstants.bubble.edgeInset * 3.0 - layoutConstants.bubble.contentInsets.left - layoutConstants.bubble.contentInsets.right - avatarInset)
-        if (needsShareButton && !isSidePanelOpen) || sgLocalNeedsQuickTranslateButton { // MARK: Swiftgram
+        if (needsShareButton && !isSidePanelOpen) || sgLocalNeedsQuickTranslateButton {
             maximumContentWidth -= 10.0
         }
         
@@ -2416,6 +2409,12 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             }
         }
         
+        let ayuBadge = effectiveAuthor.flatMap { $0.id.namespace == Namespaces.Peer.CloudUser ? AyuGramClientBadges.shared.badge(peerId: $0.id.toInt64()) : nil }
+        let ayuOwner = ayuBadge != nil
+        let ayuMember = ayuBadge == "member"
+        if let author = effectiveAuthor, author.id.namespace == Namespaces.Peer.CloudUser {
+            AyuGramClientBadges.shared.observe(peerId: author.id.toInt64(), accountId: item.context.account.peerId.toInt64())
+        }
         var authorNameString: String?
         var authorRank: CachedChannelAdminRank?
         var authorIsChannel: Bool = false
@@ -3012,7 +3011,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     return size
                 }/*, TODO(swiftgram): fillWidth: SGSimpleSettings.shared.wideChannelPosts */)
             }
-            //
             
             let framesAndPositions = innerFramesAndPositions.map { ($0.0.offsetBy(dx: layoutConstants.image.bubbleInsets.left, dy: layoutConstants.image.bubbleInsets.top), $0.1) }
             
@@ -3236,7 +3234,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     attributedString = NSAttributedString(string: "", font: nameFont, textColor: inlineBotNameColor)
                 }
                 
-                var credibilityIconWidth: CGFloat = 0.0
+                var credibilityIconWidth: CGFloat = ayuOwner ? 22 : 0
                 if let (currentCredibilityIcon, _) = currentCredibilityIcon {
                     credibilityIconWidth += 4.0
                     switch currentCredibilityIcon {
@@ -4400,6 +4398,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 hasTitleTopicNavigation: hasTitleTopicNavigation,
                 authorNameColor: authorNameColor,
                 layoutConstants: layoutConstants,
+                ayuOwner: ayuOwner,
+                ayuMember: ayuMember,
                 currentCredibilityIcon: currentCredibilityIcon,
                 authorVerificationIcon: authorVerificationIcon,
                 rankBadgeNodeSizeApply: rankBadgeNodeSizeApply,
@@ -4485,6 +4485,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         hasTitleTopicNavigation: Bool,
         authorNameColor: UIColor?,
         layoutConstants: ChatMessageItemLayoutConstants,
+        ayuOwner: Bool,
+        ayuMember: Bool,
         currentCredibilityIcon: (EmojiStatusComponent.Content, UIColor?)?,
         authorVerificationIcon: EmojiStatusComponent.Content?,
         rankBadgeNodeSizeApply: (CGSize, () -> TextNode?, UIColor?),
@@ -4528,6 +4530,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             return
         }
         
+        strongSelf.ayuOwnerBadge.image = ayuMember ? ayuGramMemberBadgeImage() : ayuGramOwnerBadgeImage()
+        strongSelf.ayuOwnerBadge.isHidden = true
         strongSelf.currentInputParams = inputParams
         strongSelf.currentApplyParams = applyInfo
         strongSelf.contentLayoutInsets = layoutInsets
@@ -5100,6 +5104,12 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 strongSelf.boostBadgeNode = nil
             }
             
+            strongSelf.ayuOwnerBadge.isHidden = !ayuOwner || nameNode.bounds.width == 0
+            if !strongSelf.ayuOwnerBadge.isHidden {
+                strongSelf.clippingNode.view.addSubview(strongSelf.ayuOwnerBadge)
+                let afterPremium = strongSelf.credibilityIconView?.frame.maxX ?? nameNode.frame.maxX
+                animation.animator.updateFrame(layer: strongSelf.ayuOwnerBadge.layer, frame: CGRect(x: afterPremium + 3, y: nameNode.frame.midY - 9, width: 18, height: 18), completion: nil)
+            }
             if boostCount > 0 {
                 var boostTotalWidth: CGFloat = 22.0
                 if boostNodeSizeApply.0.width > 0.0 {
@@ -6255,14 +6265,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             shareButtonNode.removeFromSupernode()
         }
         
-        if !incoming && !item.presentationData.chatBubbleCorners.bubbleMode {
-            bubblelessCheckAnchor = .bubble(backgroundFrame)
-        }
-        let bubblelessSelectionCheckCenterY = bubblelessCheckAnchor.map(chatMessageBubblelessCheckCenterY)
-        if strongSelf.bubblelessSelectionCheckCenterY != bubblelessSelectionCheckCenterY {
-            strongSelf.bubblelessSelectionCheckCenterY = bubblelessSelectionCheckCenterY
-        }
-        
         // MARK: Swiftgram
         // TODO(swiftgram): Move business-logic up to hierarchy
         if strongSelf.needsQuickTranslateButton && incoming && !item.message.text.isEmpty && item.message.adAttribute == nil {
@@ -6278,7 +6280,14 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             strongSelf.quickTranslateButtonNode = nil
             quickTranslateButtonNode.removeFromSupernode()
         }
-        //
+        
+        if !incoming && !item.presentationData.chatBubbleCorners.bubbleMode {
+            bubblelessCheckAnchor = .bubble(backgroundFrame)
+        }
+        let bubblelessSelectionCheckCenterY = bubblelessCheckAnchor.map(chatMessageBubblelessCheckCenterY)
+        if strongSelf.bubblelessSelectionCheckCenterY != bubblelessSelectionCheckCenterY {
+            strongSelf.bubblelessSelectionCheckCenterY = bubblelessSelectionCheckCenterY
+        }
         
         let offset: CGFloat = params.leftInset + chatMessageSelectionContentOffset(incoming: incoming, bubbleMode: item.presentationData.chatBubbleCorners.bubbleMode)
         let selectionFrame = CGRect(origin: CGPoint(x: -offset, y: 0.0), size: CGSize(width: params.width, height: layout.contentSize.height))
@@ -6556,7 +6565,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 animation.animator.updateAlpha(layer: quickTranslateButtonNode.layer, alpha: isCurrentlyPlayingMedia ? 0.0 : 1.0, completion: nil)
 
             }
-            //
         } else {
             /*if let _ = strongSelf.backgroundFrameTransition {
                 strongSelf.animateFrameTransition(1.0, backgroundFrame.size.height)
@@ -6638,7 +6646,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 quickTranslateButtonNode.frame = buttonFrame
                 quickTranslateButtonNode.alpha = isCurrentlyPlayingMedia ? 0.0 : 1.0
             }
-            //
             
             // The non-animated path. The enclosing `else` already establishes that `animation` is not
             // `.System`, so every write here is immediate. This used to branch first on `.System` +
@@ -7730,7 +7737,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         if let quickTranslateButtonNode = self.quickTranslateButtonNode, quickTranslateButtonNode.frame.contains(point) {
             return quickTranslateButtonNode.view.hitTest(self.view.convert(point, to: quickTranslateButtonNode.view), with: event)
         }
-        //
         
         if let selectionNode = self.selectionNode {
             if let result = self.traceSelectionNodes(parent: self, point: point.offsetBy(dx: -42.0, dy: 0.0)) {
@@ -8224,7 +8230,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         }
     }
     
-    // MARK: Swiftgram
     private func updateParentMessageIsTranslating(_ isTranslating: Bool) {
         for contentNode in self.contentNodes {
             if let contentNode = contentNode as? ChatMessageTextBubbleContentNode {
@@ -8258,7 +8263,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     self.updateParentMessageIsTranslating(true)
                 }
                 // TODO(swiftgram): pass fromLang
-                let _ = translateMessageIds(context: item.context, messageIds: [item.message.id], fromLang: nil, toLang: translateToLanguage, forQuickTranslate: true).startStandalone(completed: { [weak self] in
+                let _ = translateMessageIds(context: item.context, messageIds: [item.message.id], fromLang: nil, toLang: translateToLanguage, viaText: !item.context.isPremium || SGSimpleSettings.shared.translationBackend == SGSimpleSettings.TranslationBackend.gtranslate.rawValue, forQuickTranslate: true).startStandalone(completed: { [weak self] in
                     if let strongSelf = self, let item = strongSelf.item {
                         let _ = (item.context.account.postbox.transaction { transaction in
                             transaction.updateMessage(item.message.id, update: { currentMessage in
@@ -8301,7 +8306,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             
         }
     }
-    //
     
     @objc private func shareButtonPressed() {
         if let item = self.item {
@@ -8674,7 +8678,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             shareButtonNode.updateAbsoluteRect(shareButtonNodeFrame, within: containerSize)
         }
         
-        // MARK: Swiftgram
         if let quickTranslateButtonNode = self.quickTranslateButtonNode {
             var quickTranslateButtonNodeFrame = quickTranslateButtonNode.frame
             quickTranslateButtonNodeFrame.origin.x += rect.minX
@@ -8682,7 +8685,6 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             
             quickTranslateButtonNode.updateAbsoluteRect(quickTranslateButtonNodeFrame, within: containerSize)
         }
-        //
         
         if let actionButtonsNode = self.actionButtonsNode {
             var actionButtonsNodeFrame = actionButtonsNode.frame

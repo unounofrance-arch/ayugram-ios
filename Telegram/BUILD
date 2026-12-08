@@ -26,7 +26,6 @@ load("@build_bazel_rules_apple//apple:watchos.bzl",
     "watchos_application",
     "watchos_extension",
 )
-#
 
 load("@build_bazel_rules_apple//apple:resources.bzl",
     "swift_intent_library",
@@ -169,10 +168,10 @@ genrule(
         "GeneratedPresentationStrings/Sources/PresentationStrings.m",
         "GeneratedPresentationStrings/Resources/PresentationStrings.data",
     ],
-    # //Tests/ComposerHarness bundles the .data output. `-[_PresentationStrings
-    # initWithPrimaryComponent:…]` asserts when it cannot load it, so a standalone app that builds
-    # a PresentationData dies at launch without it.
-    visibility = ["//visibility:public"], # MARK: Swiftgram
+    # MARK: Swiftgram
+    visibility = [
+        "//visibility:public",
+    ],
 )
 
 minimum_os_version = "15.0"
@@ -285,14 +284,12 @@ filegroup(
     name = "AppStringResources",
     srcs = [
         "Telegram-iOS/en.lproj/Localizable.strings",
-        "//Swiftgram/SGStrings:SGLocalizableStrings", # MARK: Swiftgram
+        "//Swiftgram/SGStrings:SGLocalizableStrings",
     ] + [
         "{}.lproj/Localizable.strings".format(language) for language in empty_languages
     ],
-    # //Tests/ComposerHarness bundles these. `defaultPresentationStrings` FORCE-UNWRAPS
-    # `getAppBundle().path(forResource: "Localizable" …)`, so any standalone app that builds a
-    # PresentationData traps at launch without them.
-    visibility = ["//visibility:public"], # MARK: Swiftgram
+    # MARK: Swiftgram
+    visibility = ["//visibility:public",],
 )
 
 filegroup(
@@ -325,6 +322,21 @@ filegroup(
 
 # MARK: Swiftgram alternative icons
 alternate_icon_folders = [
+    "AyuClassic",
+    "AyuPurple",
+    "AyuRed",
+    "BlueIcon",
+    "New2",
+    "New1",
+    "BlackIcon",
+    "BlueClassicIcon",
+    "BlackClassicIcon",
+    "BlueFilledIcon",
+    "BlackFilledIcon",
+    "WhiteFilledIcon",
+    "Premium",
+    "PremiumBlack",
+    "PremiumTurbo",
     "SGDefault",
     "SGBlack",
     "SGLegacy",
@@ -343,9 +355,8 @@ alternate_icon_folders = [
     "SGDucky",
     "SGDay"
 ]
-#
 
-composer_icon_folders = ["Swiftgram"] # MARK: Swiftgram
+composer_icon_folders = ["AyuGram"]
 
 [
     filegroup(
@@ -380,7 +391,7 @@ objc_library(
     ],
 )
 
-SGRESOURCES = ["//Swiftgram/SGSettingsUI:SGUIAssets", "//Swiftgram/SGPayWall:SGPayWallAssets", "//Swiftgram/SGAppBadgeAssets:SGAppBadgeAssets", "//Swiftgram/SGNY:SGNYAssets"] # MARK: Swiftgram
+SGRESOURCES = ["//Swiftgram/SGSettingsUI:SGUIAssets", "//Swiftgram/SGPayWall:SGPayWallAssets", "//Swiftgram/SGAppBadgeAssets:SGAppBadgeAssets", "//Swiftgram/SGNY:SGNYAssets"]
 
 swift_library(
     name = "Lib",
@@ -388,7 +399,7 @@ swift_library(
     srcs = glob([
         "Telegram-iOS/Application.swift",
     ]),
-    data = SGRESOURCES + [ # MARK: Swiftgram
+    data = SGRESOURCES + [
         ":Icons",
         ":AppResources",
         ":AppIntentVocabularyResources",
@@ -422,7 +433,6 @@ plist_fragment(
     defaults = {"buildNumber": "1"},
 )
 
-# MARK: Swiftgram
 plist_fragment(
     name = "UrlTypesInfoPlist",
     extension = "plist",
@@ -461,6 +471,7 @@ plist_fragment(
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>sg</string>
+                <string>ayugram</string>
             </array>
         </dict>
     </array>
@@ -468,7 +479,6 @@ plist_fragment(
         telegram_bundle_id = telegram_bundle_id,
     )
 )
-#
 
 official_apple_pay_merchants = [
     "merchant.ph.telegra.Telegraph",
@@ -544,7 +554,6 @@ icloud_fragment = "" if not telegram_enable_icloud else """
     telegram_icloud_environment="Production" if telegram_aps_environment == "production" else "Development"
 )
 
-# MARK: Swiftgram
 associated_domains_fragment = "" if telegram_bundle_id not in official_bundle_ids else """
 <key>com.apple.developer.associated-domains</key>
 <array>
@@ -557,7 +566,6 @@ associated_domains_fragment = "" if telegram_bundle_id not in official_bundle_id
     <string>webcredentials:telegram.org</string>
 </array>
 """
-#
 
 siri_fragment = "" if not telegram_enable_siri else """
 <key>com.apple.developer.siri</key>
@@ -585,13 +593,13 @@ official_communication_notifications_fragment = """
 <key>com.apple.developer.usernotifications.communication</key>
 <true/>
 """
-communication_notifications_fragment = official_communication_notifications_fragment # MARK: Swiftgram if telegram_bundle_id in official_bundle_ids else ""
+communication_notifications_fragment = official_communication_notifications_fragment # if telegram_bundle_id in official_bundle_ids else ""
 
 official_notification_filtering_fragment = """
 <key>com.apple.developer.usernotifications.filtering</key>
 <true/>
 """
-notification_filtering_fragment = official_notification_filtering_fragment if telegram_bundle_id == "app.swiftgram.ios" else "" # MARK: Swiftgram
+notification_filtering_fragment = official_notification_filtering_fragment if telegram_bundle_id == "app.swiftgram.ios" else ""
 
 store_signin_fragment = """
 <key>com.apple.developer.applesignin</key>
@@ -605,7 +613,7 @@ official_background_gpu_fragment = """
 <key>com.apple.developer.background-tasks.continued-processing.gpu</key>
 <true/>
 """
-background_gpu_fragment = official_background_gpu_fragment if telegram_bundle_id == "app.swiftgram.ios" else "" # MARK: Swiftgram
+background_gpu_fragment = official_background_gpu_fragment if telegram_bundle_id == "app.swiftgram.ios" else ""
 
 plist_fragment(
     name = "TelegramEntitlements",
@@ -657,17 +665,15 @@ plist_fragment(
     """
 )
 
-# MARK: Swiftgram
 plist_fragment(
     name = "AppNameInfoPlist",
     extension = "plist",
     template =
     """
     <key>CFBundleDisplayName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     """
 )
-#
 
 plist_fragment(
     name = "MtProtoKitInfoPlist",
@@ -1001,6 +1007,14 @@ genrule(
     cmd_bash =
 """
     echo 'for f in $$1/*.framework; do binary_name=`echo $$(basename $$f) | sed -e "s/\\\\.framework//"`; strip -ST $$f/$$binary_name; done;' > $(location StripFramework.sh)
+    # MARK: Swiftgram
+    echo 'find "$$1" -type f \\( -perm +111 -o -name "*.dylib" \\) | while read -r bin; do \
+        if otool -L "$$bin" | grep -q "/usr/lib/swift/libswift_Concurrency.dylib"; then \
+            echo "Patching concurrency backport in: $$bin"; \
+            chmod +w "$$(dirname $$bin)/"; \
+            install_name_tool -change /usr/lib/swift/libswift_Concurrency.dylib @rpath/libswift_Concurrency.dylib "$$bin"; \
+        fi; \
+    done;' >> $(location StripFramework.sh)
     echo '' >> $(location StripFramework.sh)
 """,
     outs = [
@@ -1122,7 +1136,6 @@ ios_framework(
     ] + debug_deps,
 )
 
-# MARK: Swiftgram
 plist_fragment(
     name = "ShareInfoPlist",
     extension = "plist",
@@ -1133,7 +1146,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.Share</string>
     <key>CFBundleName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1172,7 +1185,6 @@ plist_fragment(
         telegram_bundle_id = telegram_bundle_id,
     )
 )
-#
 
 swift_library(
     name = "ShareExtensionLib",
@@ -1229,7 +1241,6 @@ ios_extension(
     ],
 )
 
-# MARK: Swiftgram
 plist_fragment(
     name = "NotificationContentInfoPlist",
     extension = "plist",
@@ -1240,7 +1251,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.NotificationContent</string>
     <key>CFBundleName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1264,7 +1275,6 @@ plist_fragment(
         telegram_bundle_id = telegram_bundle_id,
     )
 )
-#
 
 objc_library(
     name = "NotificationContentExtensionLink",
@@ -1339,7 +1349,6 @@ ios_extension(
     ],
 )
 
-# MARK: Swiftgram
 plist_fragment(
     name = "WidgetInfoPlist",
     extension = "plist",
@@ -1350,7 +1359,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.Widget</string>
     <key>CFBundleName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1366,7 +1375,6 @@ plist_fragment(
         telegram_bundle_id = telegram_bundle_id,
     )
 )
-#
 
 filegroup(
     name = "WidgetAssets",
@@ -1492,7 +1500,6 @@ ios_extension(
     ]
 )
 
-# MARK: Swiftgram
 plist_fragment(
     name = "IntentsInfoPlist",
     extension = "plist",
@@ -1503,7 +1510,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.SiriIntents</string>
     <key>CFBundleName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1534,7 +1541,6 @@ plist_fragment(
         telegram_bundle_id = telegram_bundle_id,
     )
 )
-#
 
 swift_intent_library(
     name = "GeneratedSources",
@@ -1672,9 +1678,9 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.SGActionRequestHandler</string>
     <key>CFBundleName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     <key>CFBundleDisplayName</key>
-    <string>Open in Swiftgram</string>
+    <string>Open in AyuGram</string>
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
 	<key>NSExtension</key>
@@ -1801,7 +1807,6 @@ ios_extension(
 )
 #
 
-# MARK: Swiftgram
 plist_fragment(
     name = "BroadcastUploadInfoPlist",
     extension = "plist",
@@ -1812,7 +1817,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.BroadcastUpload</string>
     <key>CFBundleName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1828,7 +1833,6 @@ plist_fragment(
         telegram_bundle_id = telegram_bundle_id,
     )
 )
-#
 
 swift_library(
     name = "BroadcastUploadExtensionLib",
@@ -1897,7 +1901,6 @@ ios_extension(
     ],
 )
 
-# MARK: Swiftgram
 plist_fragment(
     name = "NotificationServiceInfoPlist",
     extension = "plist",
@@ -1908,7 +1911,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.NotificationService</string>
     <key>CFBundleName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1929,7 +1932,6 @@ plist_fragment(
         telegram_bundle_id = telegram_bundle_id
     )
 )
-#
 
 ios_extension(
     name = "NotificationServiceExtension" + notificationServiceExtensionVersion,
@@ -1962,7 +1964,6 @@ ios_extension(
     ],
 )
 
-# MARK: Swiftgram
 plist_fragment(
     name = "TelegramInfoPlist",
     extension = "plist",
@@ -1979,11 +1980,11 @@ plist_fragment(
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}</string>
     <key>CFBundleName</key>
-    <string>Swiftgram</string>
+    <string>AyuGram</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
@@ -1992,6 +1993,13 @@ plist_fragment(
     <false/>
     <key>LSApplicationQueriesSchemes</key>
     <array>
+        <string>bark</string>
+        <string>sidestore</string>
+        <string>livecontainer</string>
+        <string>altstore</string>
+        <string>feather</string>
+        <string>esign</string>
+        <string>scarlet</string>
         <string>instagram</string>
         <string>comgooglemaps-x-callback</string>
         <string>foursquare</string>
@@ -2162,7 +2170,6 @@ plist_fragment(
         telegram_bundle_id = telegram_bundle_id,
     )
 )
-#
 
 local_provisioning_profile(
     name = "Telegram_local_profile",
@@ -2177,7 +2184,7 @@ xcode_provisioning_profile(
 )
 
 apple_prebuilt_watchos_application(
-    name = "SwiftgramWatchApp", # MARK: Swiftgram
+    name = "SwiftgramWatchApp",
     # Watch bundle id tracks the host config ("<host>.watchkitapp"). The rule passes it
     # to xcodebuild as PRODUCT_BUNDLE_IDENTIFIER (baked + signed); the watch Info.plist
     # derives WKCompanionAppBundleIdentifier from it via $(PRODUCT_BUNDLE_IDENTIFIER:base),
@@ -2208,7 +2215,7 @@ widget_runtime_extension(
 )
 
 ios_application(
-    name = "Swiftgram", # MARK: Swiftgram
+    name = "Swiftgram",
     bundle_id = "{telegram_bundle_id}".format(
         telegram_bundle_id = telegram_bundle_id,
     ),
@@ -2250,7 +2257,7 @@ ios_application(
     extensions = select({
         ":disableExtensionsSetting": [],
         "//conditions:default": [
-            # ":SGActionRequestHandler", # UX sucks https://t.me/swiftgramchat/7335 # MARK: Swiftgram
+            # ":SGActionRequestHandler", # UX sucks https://t.me/swiftgramchat/7335
             ":ShareExtension",
             ":NotificationContentExtension",
             ":NotificationServiceExtension" + notificationServiceExtensionVersion,
@@ -2263,7 +2270,7 @@ ios_application(
     # --//Telegram:embedWatchApp is set (Make.py sets it for device configs when
     # --embedWatchApp is passed). Off by default, so simulator/dev builds are unaffected.
     watch_application = select({
-        ":embedWatchAppSetting": ":SwiftgramWatchApp", # MARK: Swiftgram
+        ":embedWatchAppSetting": ":SwiftgramWatchApp",
         "//conditions:default": None,
     }),
     deps = [
@@ -2277,10 +2284,10 @@ xcodeproj(
     name = "Telegram_xcodeproj",
     bazel_path = telegram_bazel_path,
     bazel_env = {"LANG": "en_US.UTF-8","PATH": "/opt/homebrew/bin:/usr/local/bin:/bin:/usr/bin"}, # MARK: Swiftgram, otherwise Bazel through xcode does not see ccache
-    project_name = "Swiftgram", # MARK: Swiftgram
+    project_name = "Swiftgram",
     tags = ["manual"],
     top_level_targets = [
-        top_level_target(":Swiftgram", target_environments = ["device", "simulator"]), # MARK: Swiftgram
+        top_level_target(":Swiftgram", target_environments = ["device", "simulator"]),
         ":iOSAppUITestSuite",
     ],
     xcode_configurations = {

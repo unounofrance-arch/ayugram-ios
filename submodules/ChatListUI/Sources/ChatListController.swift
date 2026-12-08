@@ -1,4 +1,6 @@
-import SGSimpleSettings // MARK: Swiftgram
+// MARK: Swiftgram
+import SGSimpleSettings
+import SGStrings
 
 import Foundation
 import UIKit
@@ -3981,6 +3983,55 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         })
     }
     
+    func toggleAyuGhostMode() {
+        let enabled = !AyuGramSettings.shared.snapshot.ghostMode
+        AyuGramSettings.shared.setGhostMode(enabled)
+        let locale = self.presentationData.strings.baseLanguageCode
+        let text = i18n(enabled ? "Ayu.GhostEnabledToast" : "Ayu.GhostDisabledToast", locale)
+        self.present(UndoOverlayController(presentationData: self.presentationData, content: .info(title: nil, text: text, timeout: nil, customUndoText: nil), elevatedLayout: true, animateInAsReplacement: true, action: { _ in return false }), in: .window(.root))
+    }
+    
+    func openAyuGhostMenu(sourceView: UIView, gesture: ContextGesture?) {
+        let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
+        let locale = presentationData.strings.baseLanguageCode
+        let checkIcon: (Bool) -> (PresentationTheme) -> UIImage? = { checked in
+            return { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: checked ? theme.contextMenu.primaryColor : .clear)
+            }
+        }
+        func makeItems() -> [ContextMenuItem] {
+            let settings = AyuGramSettings.shared.snapshot
+            let ghost = settings.ghostMode
+            var items: [ContextMenuItem] = []
+            items.append(.action(ContextMenuActionItem(text: i18n("Ayu.Ghost", locale), icon: checkIcon(ghost), iconPosition: .left, action: { c, _ in
+                AyuGramSettings.shared.setGhostMode(!ghost)
+                c?.setItems(.single(ContextController.Items(id: AnyHashable("ayuGhost"), content: .list(makeItems()))), minHeight: nil, animated: true)
+            }, accessibilityIsSelected: ghost)))
+            items.append(.separator)
+            let options: [(String, Bool, WritableKeyPath<AyuGramPrivacySettings, Bool>)] = [
+                ("Ayu.HideRead", settings.suppressRead, \.antiRead),
+                ("Ayu.HideOnline", settings.suppressOnline, \.antiOnline),
+                ("Ayu.HideTyping", settings.suppressTyping, \.antiTyping),
+                ("Ayu.HideRecording", settings.suppressRecording, \.antiRecording),
+                ("Ayu.HideUploading", settings.suppressUploading, \.antiUploading),
+                ("Ayu.HideStories", settings.suppressStoryViews, \.storyPrivacy)
+            ]
+            for (key, value, keyPath) in options {
+                if ghost {
+                    items.append(.action(ContextMenuActionItem(text: i18n(key, locale), textColor: .disabled, icon: checkIcon(value), iconPosition: .left, action: { _, _ in }, accessibilityIsSelected: value)))
+                } else {
+                    items.append(.action(ContextMenuActionItem(text: i18n(key, locale), icon: checkIcon(value), iconPosition: .left, action: { c, _ in
+                        AyuGramSettings.shared.update { $0[keyPath: keyPath] = !value }
+                        c?.setItems(.single(ContextController.Items(id: AnyHashable("ayuGhost"), content: .list(makeItems()))), minHeight: nil, animated: true)
+                    }, accessibilityIsSelected: value)))
+                }
+            }
+            return items
+        }
+        let contextController = makeContextController(presentationData: presentationData, source: .reference(HeaderContextReferenceContentSource(controller: self, sourceView: sourceView)), items: .single(ContextController.Items(id: AnyHashable("ayuGhost"), content: .list(makeItems()))), gesture: gesture)
+        self.presentInGlobalOverlay(contextController)
+    }
+    
     /// iPhone Duo: the side column's "…" menu, the buttons that did not fit; each runs its own action
     /// from the "…" button.
     func openSideColumnOverflowMenu(sourceView: UIView, items: [NavigationBarComponent.OverflowItem]) {
@@ -6824,6 +6875,22 @@ public func presentChatListTabBarMenu(
         })
         
         var items: [ContextMenuItem] = []
+        // AyuGram: one-tap Ghost Mode from the Chats tab.
+        if AyuGramSettings.shared.extra.ghostQuickToggle {
+            let ghostEnabled = AyuGramSettings.shared.snapshot.ghostMode
+            let locale = presentationData.strings.baseLanguageCode
+            items.append(.action(ContextMenuActionItem(text: i18n(ghostEnabled ? "Ayu.GhostDisable" : "Ayu.GhostEnable", locale), icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: ghostEnabled ? "Chat/Context Menu/Eye" : "Chat/Context Menu/EyeLocked"), color: theme.contextMenu.primaryColor)
+            }, action: { _, f in
+                f(.dismissWithoutContent)
+                AyuGramSettings.shared.setGhostMode(!ghostEnabled)
+                let text = i18n(ghostEnabled ? "Ayu.GhostDisabledToast" : "Ayu.GhostEnabledToast", locale)
+                if let rootController = context.sharedContext.mainWindow?.viewController {
+                    rootController.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: text, timeout: nil, customUndoText: nil), elevatedLayout: true, animateInAsReplacement: false, action: { _ in return false }), in: .window(.root))
+                }
+            })))
+            items.append(.separator)
+        }
         items.append(.action(ContextMenuActionItem(text: hasFolders ? presentationData.strings.ChatList_EditFolders : presentationData.strings.ChatList_AddFolder, icon: { theme in
             return generateTintedImage(image: UIImage(bundleImageName: hasFolders ? "Chat/Context Menu/EditFolder" : "Chat/Context Menu/Add"), color: theme.contextMenu.primaryColor)
         }, action: { c, f in
@@ -7293,17 +7360,16 @@ private final class ChatListLocationContext {
     
     var leftButton: NavigationBarComponent.Button?
     var rightButton: NavigationBarComponent.Button?
-    var settingsButton: NavigationBarComponent.Button? // MARK: Swiftgram
+    var settingsButton: NavigationBarComponent.Button?
     var proxyButton: NavigationBarComponent.Button?
     var storyButton: NavigationBarComponent.Button?
+    var ayuGhostButton: NavigationBarComponent.Button?
     
     var rightButtons: [NavigationBarComponent.Button] {
         var result: [NavigationBarComponent.Button] = []
-        // MARK: Swiftgram
         if let settingsButton = self.settingsButton {
             result.append(settingsButton)
         }
-        //
         if let rightButton = self.rightButton {
             result.append(rightButton)
         }
@@ -7312,6 +7378,9 @@ private final class ChatListLocationContext {
             result.append(storyButton)
         }
         #endif
+        if let ayuGhostButton = self.ayuGhostButton {
+            result.append(ayuGhostButton)
+        }
         if let proxyButton = self.proxyButton {
             result.append(proxyButton)
         }
@@ -7362,7 +7431,17 @@ private final class ChatListLocationContext {
         
         // MARK: Swiftgram
         let hideStoriesSignal = sgSimpleSettingsBoolSignal(.hideStories, defaultValue: false)
-        //
+        let ayuGhostSignal: Signal<Bool, NoError> = Signal { subscriber in
+            subscriber.putNext(AyuGramSettings.shared.snapshot.ghostMode)
+            let observer = NotificationCenter.default.addObserver(forName: AyuGramSettings.didChange, object: nil, queue: .main) { _ in
+                subscriber.putNext(AyuGramSettings.shared.snapshot.ghostMode)
+            }
+            return ActionDisposable {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
+        |> distinctUntilChanged
+        let hideStoriesAndGhostSignal = combineLatest(hideStoriesSignal, ayuGhostSignal)
         
         let passcode = context.sharedContext.accountManager.accessChallengeData()
         |> map { view -> (Bool, Bool) in
@@ -7432,7 +7511,7 @@ private final class ChatListLocationContext {
         case .chatList:
             if !hideNetworkActivityStatus {
                 self.titleDisposable = combineLatest(queue: .mainQueue(),
-                    hideStoriesSignal, // MARK: Swiftgram
+                    hideStoriesAndGhostSignal, // MARK: Swiftgram
                     networkState,
                     hasProxy,
                     passcode,
@@ -7441,13 +7520,14 @@ private final class ChatListLocationContext {
                     peerStatus,
                     parentController.updatedPresentationData.1,
                     storyPostingAvailable
-                ).startStrict(next: { [weak self] hideStories, /* MARK: Swiftgram */ networkState, proxy, passcode, stateAndFilterId, isReorderingTabs, peerStatus, presentationData, storyPostingAvailable in
+                ).startStrict(next: { [weak self] hideStoriesAndGhost, /* MARK: Swiftgram */ networkState, proxy, passcode, stateAndFilterId, isReorderingTabs, peerStatus, presentationData, storyPostingAvailable in
                     guard let self else {
                         return
                     }
                     
                     self.updateChatList(
-                        hideStories: hideStories, // MARK: Swiftgram
+                        hideStories: hideStoriesAndGhost.0, // MARK: Swiftgram
+                        ghostMode: hideStoriesAndGhost.1, // MARK: Swiftgram
                         networkState: networkState,
                         proxy: proxy,
                         passcode: passcode,
@@ -7721,6 +7801,7 @@ private final class ChatListLocationContext {
     
     private func updateChatList(
         hideStories: Bool, // MARK: Swiftgram
+        ghostMode: Bool, // MARK: Swiftgram
         networkState: AccountNetworkState,
         proxy: (Bool, Bool),
         passcode: (Bool, Bool),
@@ -7751,6 +7832,7 @@ private final class ChatListLocationContext {
             if case .chatList(.root) = self.location {
                 self.rightButton = nil
                 self.storyButton = nil
+                self.ayuGhostButton = nil
                 self.proxyButton = nil
             }
             let title = !stateAndFilterId.state.selectedPeerIds.isEmpty ? presentationData.strings.ChatList_SelectedChats(Int32(stateAndFilterId.state.selectedPeerIds.count)) : defaultTitle
@@ -7767,6 +7849,7 @@ private final class ChatListLocationContext {
             if case .chatList(.root) = self.location {
                 self.rightButton = nil
                 self.storyButton = nil
+                self.ayuGhostButton = nil
                 self.proxyButton = nil
             }
             self.leftButton = NavigationBarComponent.Button(id: "done",
@@ -7861,6 +7944,16 @@ private final class ChatListLocationContext {
                 } else {
                     self.storyButton = nil
                 }
+                
+                self.ayuGhostButton = NavigationBarComponent.Button(id: "ayuGhost",
+                    content: .image(ayuGramGhostButtonIcon(enabled: ghostMode)),
+                    action: { [weak self] _ in
+                        self?.parentController?.toggleAyuGhostMode()
+                    },
+                    contextAction: { [weak self] sourceView, gesture in
+                        self?.parentController?.openAyuGhostMenu(sourceView: sourceView, gesture: gesture)
+                    }
+                )
                 
                 // MARK: Swiftgram
                 if SGSimpleSettings.shared.hideTabBar {

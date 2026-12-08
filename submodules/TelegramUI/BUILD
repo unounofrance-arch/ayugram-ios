@@ -1,11 +1,5 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 
-# MARK: Swiftgram
-load(
-    "@build_configuration//:variables.bzl",
-    "telegram_bundle_id",
-)
-
 sgdeps = [
     "//Swiftgram/SGSettingsUI:SGSettingsUI",
     "//Swiftgram/SGConfig:SGConfig",
@@ -24,7 +18,6 @@ sgdeps = [
     "//Swiftgram/SGPayWall:SGPayWall",
     "//Swiftgram/SGProUI:SGProUI",
     "//Swiftgram/SGKeychainBackupManager:SGKeychainBackupManager",
-    "//Swiftgram/SGGHSettings:SGGHSettings",
     # "//Swiftgram/SGContentAnalysis:SGContentAnalysis"
 ]
 
@@ -34,11 +27,9 @@ sgsrcs = [
     "//Swiftgram/ChatControllerImplExtension:ChatControllerImplExtension",
     "//Swiftgram/SGSharedAccountContextMigration:SGSharedAccountContextMigration",
     "//Swiftgram/SGOutgoingTranslationLanguageSelection:SGOutgoingTranslationLanguageSelection",
-    "//Swiftgram/SGSafariControllerUrlOpening:SGSafariControllerUrlOpening",
-    "//Swiftgram/SGTelegramUIExtensions:SGTelegramUIExtensions", # MARK: Swiftgram
+    "//Swiftgram/SGSafariControllerUrlOpening:SGSafariControllerUrlOpening"
 ]
 
-#
 filegroup(
     name = "TelegramUIResources",
     srcs = glob([
@@ -120,7 +111,7 @@ swift_library(
         ],
         "//conditions:default": [],
     }),
-    deps = sgdeps + [ # MARK: Swiftgram
+    deps = sgdeps + [
         "//submodules/CrashReporting:CrashReporting",
         "//third-party/recaptcha:RecaptchaEnterprise",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",

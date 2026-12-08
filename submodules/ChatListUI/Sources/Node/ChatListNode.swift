@@ -8,6 +8,7 @@ import Display
 import AsyncDisplayKit
 import SwiftSignalKit
 import TelegramCore
+import SGSimpleSettings
 import TelegramPresentationData
 import TelegramUIPreferences
 import AccountContext
@@ -1904,7 +1905,13 @@ public final class ChatListNode: ListViewImpl {
                             switch result {
                             case .done:
                                 break
-                            case let .limitExceeded(count, _):
+                            case let .limitExceeded(count, limit):
+                                // AyuGram raises the pin limit to 30; the dialog names the real number.
+                                if case .group(.root) = location, limit > 10 {
+                                    let strings = context.sharedContext.currentPresentationData.with { $0 }.strings
+                                    strongSelf.presentAlert?(strings.DialogList_PinLimitError(String(limit)).string)
+                                    return
+                                }
                                 if isPremium {
                                     if case .filter = location {
                                         let controller = PremiumLimitScreen(context: context, subject: .chatsPerFolder, count: Int32(count), action: {

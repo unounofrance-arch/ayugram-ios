@@ -200,6 +200,7 @@ final class AccountStateEventHub {
 
     private let reportMessageDeliveryDisposable = DisposableSet()
     private let updateEmojiGameInfoDisposable = MetaDisposable()
+    var ayuGhostPublished: (([MessageId]) -> Void)?
 
     init(queue: Queue, postbox: Postbox, network: Network, callSessionManager: CallSessionManager?, peerInputActivityManager: PeerInputActivityManager?, updateConfigRequested: (() -> Void)?, isPremiumUpdated: (() -> Void)?) {
         self.queue = queue
@@ -228,6 +229,17 @@ final class AccountStateEventHub {
     /// result reaches `notificationMessages` on the queue and is followed there by `completed`, then hands the
     /// events that need no storage read to their pipes.
     func dispatch(_ events: AccountFinalStateEvents, completed: @escaping () -> Void) {
+        ayuGramPrefetchHistoryMedia(postbox: self.postbox, ids: events.addedIncomingMessageIds)
+        if ayuHasGhostPublishedMessages() {
+            let _ = (self.postbox.transaction { transaction -> [MessageId] in
+                return ayuTakeGhostPublishedMessageIds(transaction: transaction)
+            }
+            |> deliverOn(self.queue)).start(next: { [weak self] ids in
+                if !ids.isEmpty {
+                    self?.ayuGhostPublished?(ids)
+                }
+            })
+        }
         let signal = self.postbox.transaction { transaction -> [([Message], PeerGroupId, Bool, MessageHistoryThreadData?)] in
             var messageList: [([Message], PeerGroupId, Bool, MessageHistoryThreadData?)] = []
 

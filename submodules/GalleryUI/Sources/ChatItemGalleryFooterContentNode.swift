@@ -1,3 +1,5 @@
+import SGStrings
+import SGSimpleSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -32,7 +34,6 @@ import SolidRoundedButtonNode
 import UrlHandling
 import GlassControls
 import ContextUI
-import VideoPlaybackControlsComponent // MARK: Swiftgram
 import ComponentFlow
 import ComponentDisplayAdapters
 import EdgeEffect
@@ -155,7 +156,6 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
     private var buttonNode: SolidRoundedButtonNode?
     private var buttonIconNode: ASImageNode?
     private let buttonPanel = ComponentView<Empty>()
-    private let playbackButtonPanel = ComponentView<Empty>() // MARK: Swiftgram
     
     private var textSelectionNode: TextSelectionNode?
     
@@ -176,6 +176,10 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
     private var currentWebPageAndMedia: (TelegramMediaWebpage, EngineRawMedia)?
     private var mediaSubject: GalleryMediaSubject?
     private let messageContextDisposable = MetaDisposable()
+    private let ayuViewLookupDisposable = MetaDisposable()
+    private var ayuViewButton: SolidRoundedButtonNode?
+    private var ayuViewInProgress = false
+    private let ayuPresent: (ViewController, Any?) -> Void
     
     private var videoFramePreviewNode: (ASImageNode, ImmediateTextNode)?
     
@@ -305,7 +309,6 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                         self.statusButtonNode.isHidden = true
                         self.statusNode.isHidden = true
                 }
-                self.requestLayout?(.animated(duration: 0.2, curve: .easeInOut)) // MARK: Swiftgram
             }
         }
     }
@@ -396,6 +399,7 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
     
     init(context: AccountContext, presentationData: PresentationData, present: @escaping (ViewController, Any?) -> Void = { _, _ in }) {
         self.context = context
+        self.ayuPresent = present
         self.presentationData = presentationData
         self.theme = presentationData.theme
         self.strings = presentationData.strings
@@ -701,6 +705,7 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
     
     deinit {
         self.messageContextDisposable.dispose()
+        self.ayuViewLookupDisposable.dispose()
         self.codeHighlightState?.disposable.dispose()
     }
     
@@ -901,7 +906,19 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
     }
     
     func setMessage(_ message: EngineRawMessage, mediaSubject: GalleryMediaSubject? = nil, displayInfo: Bool = true, translateToLanguage: String? = nil, peerIsCopyProtected: Bool = false, displayPictureInPictureButton: Bool = false, settingsButtonState: SettingsButtonState? = nil, displayTextRecognitionButton: Bool = false, displayStickersButton: Bool = false, animated: Bool = false) {
+        let ayuMessageChanged = self.currentMessage?.id != message.id
         self.currentMessage = message
+        if ayuMessageChanged {
+            self.ayuViewInProgress = false
+            self.ayuUpdateViewButton(available: false)
+            self.ayuViewLookupDisposable.set((self.context.account.postbox.transaction { transaction -> Bool in
+                guard let original = transaction.getMessage(message.id), ayuPrivateMediaDisplayMessage(original) != nil else { return false }
+                return !original.attributes.contains(where: { ($0 as? ConsumableContentMessageAttribute)?.consumed == true })
+            } |> deliverOnMainQueue).start(next: { [weak self] available in
+                guard let self, self.currentMessage?.id == message.id else { return }
+                self.ayuUpdateViewButton(available: available)
+            }))
+        }
         self.mediaSubject = mediaSubject
         
         var displayInfo = displayInfo
@@ -1219,6 +1236,46 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
         self.hasExpandedCaptionPromise.set(scrollView.contentOffset.y > 1.0)
     }
     
+    private func ayuUpdateViewButton(available: Bool) {
+        if available {
+            if self.ayuViewButton == nil {
+                let data = self.context.sharedContext.currentPresentationData.with { $0 }
+                let button = SolidRoundedButtonNode(title: i18n("Ayu.View", data.strings.baseLanguageCode), theme: SolidRoundedButtonTheme(backgroundColor: data.theme.list.itemAccentColor, foregroundColor: data.theme.list.itemCheckColors.foregroundColor), height: 44.0, cornerRadius: 22.0)
+                button.pressed = { [weak self] in self?.ayuConfirmView() }
+                self.contentNode.addSubnode(button)
+                self.ayuViewButton = button
+            }
+        } else {
+            self.ayuViewButton?.removeFromSupernode()
+            self.ayuViewButton = nil
+        }
+        self.requestLayout?(.immediate)
+    }
+
+    private func ayuConfirmView() {
+        guard let messageId = self.currentMessage?.id, !self.ayuViewInProgress else { return }
+        let data = self.context.sharedContext.currentPresentationData.with { $0 }
+        self.ayuPresent(standardTextAlertController(theme: AlertControllerTheme(presentationData: data), title: i18n("Ayu.ReportPhotoView", data.strings.baseLanguageCode), text: i18n("Ayu.ViewWarning", data.strings.baseLanguageCode), actions: [
+            TextAlertAction(type: .genericAction, title: data.strings.Common_Cancel, action: {}),
+            TextAlertAction(type: .defaultAction, title: i18n("Ayu.View", data.strings.baseLanguageCode), action: { [weak self] in
+                guard let self, self.currentMessage?.id == messageId, !self.ayuViewInProgress else { return }
+                self.ayuViewInProgress = true
+                self.ayuViewButton?.isEnabled = false
+                let _ = (self.context.engine.messages.ayuReportContentViewed(messageId: messageId)
+                |> deliverOnMainQueue).startStandalone(next: { [weak self] success in
+                    guard let self, self.currentMessage?.id == messageId else { return }
+                    self.ayuViewInProgress = false
+                    if success {
+                        self.ayuUpdateViewButton(available: false)
+                    } else {
+                        self.ayuViewButton?.isEnabled = true
+                        self.ayuPresent(standardTextAlertController(theme: AlertControllerTheme(presentationData: data), title: i18n("Ayu.ReceiptError", data.strings.baseLanguageCode), text: "", actions: [TextAlertAction(type: .defaultAction, title: data.strings.Common_OK, action: {})]), nil)
+                    }
+                })
+            })
+        ]), nil)
+    }
+
     override func updateLayout(size: CGSize, metrics: LayoutMetrics, leftInset: CGFloat, rightInset: CGFloat, bottomInset: CGFloat, contentInset: CGFloat, transition: ContainedViewLayoutTransition) -> LayoutInfo {
         self.validLayout = (size, metrics, leftInset, rightInset, bottomInset, contentInset)
         
@@ -1388,7 +1445,6 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
         var leftControlItems: [GlassControlGroupComponent.Item] = []
         var rightControlItems: [GlassControlGroupComponent.Item] = []
         var centerControlItems: [GlassControlGroupComponent.Item] = []
-        let sgVideoControlsInFooter = sgVideoControlsInFooterEnabled // MARK: Swiftgram
         
         if let buttonsState = self.buttonsState {
             if buttonsState.displayActionButton {
@@ -1404,7 +1460,7 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                     accessibilityLabel: self.strings.Gallery_VoiceOver_Share
                 ))
             }
-            if !sgVideoControlsInFooter && buttonsState.displayPictureInPictureButton { // MARK: Swiftgram
+            if buttonsState.displayPictureInPictureButton {
                 centerControlItems.append(GlassControlGroupComponent.Item(
                     id: AnyHashable("pip"),
                     content: .icon("Media Gallery/PictureInPictureButton"),
@@ -1417,7 +1473,7 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                     accessibilityLabel: self.strings.Gallery_VoiceOver_PictureInPicture
                 ))
             }
-            if !sgVideoControlsInFooter || !buttonsState.displayDeleteButton, let settingsButtonState = buttonsState.settingsButtonState { // MARK: Swiftgram
+            if let settingsButtonState = buttonsState.settingsButtonState {
                 centerControlItems.append(GlassControlGroupComponent.Item(
                     id: AnyHashable("settings"),
                     content: .customIcon(id: AnyHashable("settings"), component: AnyComponent(SettingsNavigationIconComponent(
@@ -1477,7 +1533,7 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                     accessibilityLabel: self.strings.Gallery_VoiceOver_Stickers
                 ))
             }
-            if !sgVideoControlsInFooter && buttonsState.displayFullscreenButton && !metrics.isTablet { // MARK: Swiftgram
+            if buttonsState.displayFullscreenButton && !metrics.isTablet {
                 centerControlItems.append(GlassControlGroupComponent.Item(
                     id: AnyHashable("fullscreen"),
                     content: .icon(isLandscape ? "Chat/Context Menu/Collapse" : "Chat/Context Menu/Expand"),
@@ -1509,28 +1565,14 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
             rightControlItems = centerControlItems
             centerControlItems = []
         }
-
-        // MARK: Swiftgram
-        let sgPlaybackControlsVisible = sgVideoControlsInFooterEnabled && (!self.playbackControlButton.isHidden || self.hasSeekControls)
-        var sgPlaybackPanelSize = CGSize()
-        if sgPlaybackControlsVisible {
-            sgPlaybackPanelSize = self.playbackButtonPanel.update(
-                transition: ComponentTransition(transition),
-                component: AnyComponent(VideoPlaybackControlsComponent(
-                    layoutParams: .init(sideButtonSize: 44.0, centerButtonSize: 44.0, spacing: 12.0),
-                    isVisible: true,
-                    isPlaying: !self.currentIsPaused,
-                    displaySeekControls: self.hasSeekControls,
-                    togglePlayback: { [weak self] in self?.playbackControlPressed() },
-                    seek: { [weak self] isForward in isForward ? self?.forwardButtonPressed() : self?.backwardButtonPressed() },
-                    isFooter: true,
-                    accessibilityStrings: self.strings
-                )),
-                environment: {},
-                containerSize: CGSize(width: size.width - buttonPanelInsets.left - buttonPanelInsets.right, height: 44.0)
-            )
+        
+        if let button = self.ayuViewButton {
+            panelHeight += 52.0
+            let buttonWidth = min(380.0, width - leftInset - rightInset - 32.0)
+            let buttonHeight = button.updateLayout(width: buttonWidth, transition: transition)
+            transition.updateFrame(node: button, frame: CGRect(x: leftInset + (width - leftInset - rightInset - buttonWidth) / 2.0, y: panelHeight - buttonPanelInsets.bottom - 44.0 - 8.0 - buttonHeight, width: buttonWidth, height: buttonHeight))
+            needsShadow = true
         }
-        //
 
         let buttonPanelSize = self.buttonPanel.update(
             transition: ComponentTransition(transition),
@@ -1560,17 +1602,6 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
             }
             ComponentTransition(transition).setFrame(view: buttonPanelView, frame: buttonPanelFrame)
         }
-
-        // MARK: Swiftgram
-        if sgPlaybackControlsVisible, let buttonPanelView = self.buttonPanel.view as? GlassControlPanelComponent.View, let sgPlaybackPanelView = self.playbackButtonPanel.view {
-            if sgPlaybackPanelView.superview !== buttonPanelView.glassContentView {
-                buttonPanelView.glassContentView.addSubview(sgPlaybackPanelView)
-            }
-            ComponentTransition(transition).setFrame(view: sgPlaybackPanelView, frame: CGRect(origin: CGPoint(x: floor((buttonPanelSize.width - sgPlaybackPanelSize.width) * 0.5), y: 0.0), size: sgPlaybackPanelSize))
-        } else if let sgPlaybackPanelView = self.playbackButtonPanel.view {
-            sgPlaybackPanelView.removeFromSuperview()
-        }
-        //
 
         if let image = self.backwardButton.backgroundIconNode.image {
             self.backwardButton.frame = CGRect(origin: CGPoint(x: floor(buttonsCenterX - image.size.width / 2.0) - 66.0, y: panelHeight - buttonPanelInsets.bottom - 44.0 + floorToScreenPixels((44.0 - image.size.height) * 0.5)), size: image.size)
@@ -1645,15 +1676,13 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
         if let buttonPanelView = self.buttonPanel.view {
             buttonPanelView.alpha = 1.0
         }
-        if let sgPlaybackButtonPanelView = self.playbackButtonPanel.view { // MARK: Swiftgram
-            sgPlaybackButtonPanelView.alpha = 1.0
-        }
         
         self.backwardButton.alpha = self.hasSeekControls ? 1.0 : 0.0
         self.forwardButton.alpha = self.hasSeekControls ? 1.0 : 0.0
         self.statusNode.alpha = 1.0
         self.playbackControlButton.alpha = 1.0
         self.buttonNode?.alpha = 1.0
+        self.ayuViewButton?.alpha = 1.0
     }
     
     override func animateOut(transition: ContainedViewLayoutTransition) {
@@ -1677,15 +1706,13 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
         if let buttonPanelView = self.buttonPanel.view {
             buttonPanelView.alpha = 0.0
         }
-        if let sgPlaybackButtonPanelView = self.playbackButtonPanel.view { // MARK: Swiftgram
-            sgPlaybackButtonPanelView.alpha = 0.0
-        }
         
         self.backwardButton.alpha = 0.0
         self.forwardButton.alpha = 0.0
         self.statusNode.alpha = 0.0
         self.playbackControlButton.alpha = 0.0
         self.buttonNode?.alpha = 0.0
+        self.ayuViewButton?.alpha = 0.0
     }
 
     @objc func fullscreenButtonPressed() {
@@ -2446,18 +2473,6 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
             })
         }
     }
-
-
-    // MARK: Swiftgram
-    var sgDisplayFullscreenButtonInItems: Bool {
-        return self.buttonsState?.displayFullscreenButton == true
-    }
-
-    /// With the video controls in the footer, Settings stays in the footer's right slot when there is no Delete there.
-    var sgDisplaySettingsButtonInItems: Bool {
-        return self.buttonsState?.displayDeleteButton != false
-    }
-    //
 }
 
 private enum PlayPauseIconNodeState: Equatable {

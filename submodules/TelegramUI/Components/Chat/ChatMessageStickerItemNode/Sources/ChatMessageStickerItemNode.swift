@@ -86,14 +86,15 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
     private let fetchDisposable = MetaDisposable()
     
     private var suggestedPostInfoNode: ChatMessageSuggestedPostInfoNode?
+    // MARK: Swiftgram
+    public var sizeCoefficient: Float = 1.0
     /// Without bubbles: the author's name and time over the first sticker of a run.
     private var bubblelessHeaderNode: ChatMessageBubblelessHeaderNode?
     /// Whether the time is hidden because the sticker has no bubble, so that it comes back with bubbles.
     private var hidesStatusWithoutBubbles = false
-    public var sizeCoefficient: Float = 1.0 // MARK: Swiftgram
     
     private var viaBotNode: TextNode?
-    public let dateAndStatusNode: ChatMessageDateAndStatusNode // MARK: Swiftgram
+    public let dateAndStatusNode: ChatMessageDateAndStatusNode
     private var threadInfoNode: ChatMessageThreadInfoNode?
     private var replyInfoNode: ChatMessageReplyInfoNode?
     private var replyBackgroundContent: WallpaperBubbleBackgroundNode?
@@ -441,7 +442,7 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
     }
     
     override public func asyncLayout() -> (_ item: ChatMessageItem, _ params: ListViewItemLayoutParams, _ mergedTop: ChatMessageMerge, _ mergedBottom: ChatMessageMerge, _ dateHeaderAtBottom: ChatMessageHeaderSpec) -> (ListViewItemNodeLayout, (ListViewItemUpdateAnimation, ListViewItemApply, Bool) -> Void) {
-        let displaySize = CGSize(width: 184.0 * CGFloat(self.sizeCoefficient), height: 184.0 * CGFloat(self.sizeCoefficient)) // MARK: Swiftgram
+        let displaySize = CGSize(width: 184.0 * CGFloat(self.sizeCoefficient), height: 184.0 * CGFloat(self.sizeCoefficient))
         let telegramFile = self.telegramFile
         let layoutConstants = self.layoutConstants
         let imageLayout = self.imageNode.asyncLayout()

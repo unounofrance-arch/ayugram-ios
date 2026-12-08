@@ -1,4 +1,5 @@
-import SGSimpleSettings // MARK: Swiftgram
+import SGGTranslate
+import SGSimpleSettings
 import Foundation
 import MtProtoKit
 import SwiftSignalKit
@@ -231,7 +232,7 @@ public extension TelegramEngine {
     final class Messages {
         // Module-internal rather than private: the MediaPreupload facade lives in its own file and
         // needs the account's network/postbox/preupload manager.
-        public let account: Account // MARK: Swiftgram
+        let account: Account
 
         init(account: Account) {
             self.account = account
@@ -239,6 +240,28 @@ public extension TelegramEngine {
 
         public func clearCloudDraftsInteractively() -> Signal<Void, NoError> {
         	return _internal_clearCloudDraftsInteractively(postbox: self.account.postbox, network: self.account.network, accountPeerId: self.account.peerId)
+        }
+
+        /// Explicit user action: Telegram readHistory is cumulative up to this ID.
+        public func ayuReportRead(messageId: MessageId, threadId: Int64? = nil) -> Signal<Bool, NoError> {
+            return _internal_ayuReportRead(account: self.account, messageId: messageId, threadId: threadId)
+        }
+
+        /// Explicit content-view receipt; intentionally starts the native expiry.
+        public func ayuReportContentViewed(messageId: MessageId) -> Signal<Bool, NoError> {
+            return _internal_ayuReportContentViewed(account: self.account, messageId: messageId)
+        }
+
+        /// AyuGram chat export: one page of the peer's server history, newest first, older than
+        /// `offsetId` (0 = newest). Nil on failure, empty at the start of the chat.
+        public func ayuExportHistoryPage(peerId: EnginePeer.Id, offsetId: Int32, limit: Int32 = 100) -> Signal<(messages: [EngineMessage], totalCount: Int)?, NoError> {
+            return _internal_ayuExportHistoryPage(account: self.account, peerId: peerId, offsetId: offsetId, limit: limit)
+            |> map { result -> (messages: [EngineMessage], totalCount: Int)? in
+                guard let result = result else {
+                    return nil
+                }
+                return (messages: result.messages.map(EngineMessage.init), totalCount: result.totalCount)
+            }
         }
 
         public func stopIncomingTypingDraft(peerId: EnginePeer.Id, threadId: Int64?) -> Signal<Never, NoError> {
@@ -288,7 +311,6 @@ public extension TelegramEngine {
 
         public func searchMessages(location: SearchMessagesLocation, query: String, state: SearchMessagesState?, centerId: MessageId? = nil, limit: Int32 = 100) -> Signal<(SearchMessagesResult, SearchMessagesState), NoError> {
             return _internal_searchMessages(account: self.account, location: location, query: query, state: state, centerId: centerId, limit: limit)
-            // MARK: Swiftgram
             // TODO(swiftgram): Try to fallback on error when searching. RX is hard...
             |> mapToSignal { result -> Signal<(SearchMessagesResult, SearchMessagesState), NoError> in
                 if (result.0.totalCount > 0) {
@@ -296,7 +318,6 @@ public extension TelegramEngine {
                 }
                 return _internal_searchMessages(account: self.account, location: location, query: query, state: state, centerId: centerId, limit: limit, forceLocal: true)
             }
-            //
         }
         
         public func getSearchMessageCount(location: SearchMessagesLocation, query: String) -> Signal<Int?, NoError> {
@@ -687,11 +708,9 @@ public extension TelegramEngine {
             return _internal_updateStarsReactionPrivacy(account: self.account, messageId: id, privacy: privacy)
         }
 
-        // MARK: Swiftgram
         public func requestChatContextResults(IQTP: Bool = false, botId: PeerId, peerId: PeerId, query: String, location: Signal<(Double, Double)?, NoError> = .single(nil), offset: String, incompleteResults: Bool = false, staleCachedResults: Bool = false) -> Signal<RequestChatContextResultsResult?, RequestChatContextResultsError> {
             return _internal_requestChatContextResults(IQTP: IQTP, account: self.account, botId: botId, peerId: peerId, query: query, location: location, offset: offset, incompleteResults: incompleteResults, staleCachedResults: staleCachedResults)
         }
-        //
 
         public func removeRecentlyUsedHashtag(string: String) -> Signal<Void, NoError> {
             return _internal_removeRecentlyUsedHashtag(postbox: self.account.postbox, string: string)
@@ -929,10 +948,10 @@ public extension TelegramEngine {
                 }
                 |> castError(TranslationError.self)
                 |> mapToSignal { inputPeer in
-                    return sgWrappedTranslateSingle(text: text, toLang: toLang, default: _internal_translate(network: self.account.network, text: text, toLang: toLang, entities: entities, tone: tone, peer: inputPeer, messageId: messageId.id)) // MARK: Swiftgram
+                    return sgWrappedTranslateSingle(text: text, toLang: toLang, default: _internal_translate(network: self.account.network, text: text, toLang: toLang, entities: entities, tone: tone, peer: inputPeer, messageId: messageId.id))
                 }
             } else {
-                return sgWrappedTranslateSingle(text: text, toLang: toLang, default: _internal_translate(network: self.account.network, text: text, toLang: toLang, entities: entities, tone: tone)) // MARK: Swiftgram
+                return sgWrappedTranslateSingle(text: text, toLang: toLang, default: _internal_translate(network: self.account.network, text: text, toLang: toLang, entities: entities, tone: tone))
             }
         }
         
@@ -975,7 +994,7 @@ public extension TelegramEngine {
         }
 
         public func translate(texts: [(String, [MessageTextEntity])], toLang: String, tone: TranslationTone = .neutral) -> Signal<[(String, [MessageTextEntity])], TranslationError> {
-            return sgWrappedTranslateMultiple(texts: texts, toLang: toLang, default: _internal_translateTexts(network: self.account.network, texts: texts, toLang: toLang, tone: tone)) // MARK: Swiftgram
+            return sgWrappedTranslateMultiple(texts: texts,toLang: toLang, default: _internal_translateTexts(network: self.account.network, texts: texts, toLang: toLang, tone: tone))
         }
 
         /// `storeTranslation: false` leaves the message as it is: a translation shown on its own (the translation
@@ -999,6 +1018,11 @@ public extension TelegramEngine {
         
         public func translateMessages(messageIds: [EngineMessage.Id], fromLang: String?, toLang: String, enableLocalIfPossible: Bool, tone: TranslationTone = .neutral) -> Signal<Never, TranslationError> {
             return _internal_translateMessages(account: self.account, messageIds: messageIds, fromLang: fromLang, toLang: toLang, enableLocalIfPossible: enableLocalIfPossible, tone: tone)
+        }
+
+        // MARK: Swiftgram
+        public func translateMessagesViaText(messagesDict: [EngineMessage.Id: String], fromLang: String?, toLang: String, generateEntitiesFunction: @escaping (String) -> [MessageTextEntity], enableLocalIfPossible: Bool) -> Signal<Never, TranslationError> {
+            return _internal_translateMessagesViaText(account: self.account, messagesDict: messagesDict, fromLang: fromLang, toLang: toLang, enableLocalIfPossible: enableLocalIfPossible, generateEntitiesFunction: generateEntitiesFunction)
         }
         
         public func togglePeerMessagesTranslationHidden(peerId: EnginePeer.Id, hidden: Bool) -> Signal<Never, NoError> {
@@ -2049,7 +2073,6 @@ public extension TelegramEngine {
             if SGSimpleSettings.shared.isStealthModeEnabled {
                 return .never()
             }
-            //
             return _internal_markStoryAsSeen(account: self.account, peerId: peerId, id: id, asPinned: asPinned)
         }
         

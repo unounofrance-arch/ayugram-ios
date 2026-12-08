@@ -299,7 +299,9 @@ public func generateSmallHorizontalStretchableFilledCircleImage(diameter: CGFloa
     })?.stretchableImage(withLeftCapWidth: Int(diameter / 2), topCapHeight: Int(diameter / 2))
 }
 
-public func generateTintedImage(image: UIImage?, color: UIColor, backgroundColor: UIColor? = nil, flipHorizontally: Bool = false, customSize: CGSize? = nil) -> UIImage? { // MARK: Swiftgram
+
+// MARK: Swiftgram
+public func generateTintedImage(image: UIImage?, color: UIColor, backgroundColor: UIColor? = nil, flipHorizontally: Bool = false, customSize: CGSize? = nil) -> UIImage? {
     guard let image = image else {
         return nil
     }
@@ -309,7 +311,6 @@ public func generateTintedImage(image: UIImage?, color: UIColor, backgroundColor
     if let strongCustomSize = customSize {
         imageSize = strongCustomSize
     }
-    //
 
     UIGraphicsBeginImageContextWithOptions(imageSize, backgroundColor != nil, image.scale)
     if let context = UIGraphicsGetCurrentContext() {

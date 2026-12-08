@@ -1,7 +1,7 @@
 #!/bin/bash
 # Usage: bash docs/superpowers/plans/2026-10-14-state-sync-foundation/run-postbox.sh
 #
-# Runs //submodules/Postbox:PostboxTests with the Make.py invocation from CLAUDE.md (the sibling of run-make.sh, which
+# Runs //submodules/Postbox:PostboxTests with the Make.py invocation from notes (the sibling of run-make.sh, which
 # runs TelegramCoreTests). The codesigning password comes from ~/.zshrc, which the agent shell does not source. The full
 # log goes to build-input/postbox-test.log (gitignored); a summary is printed. Exit status is Make.py's.
 set -u

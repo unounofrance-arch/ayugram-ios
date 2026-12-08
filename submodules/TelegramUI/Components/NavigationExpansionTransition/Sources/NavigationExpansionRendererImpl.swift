@@ -818,7 +818,7 @@ public final class NavigationExpansionRendererImpl: NavigationExpansionRenderer 
         }
 
         // The labels.
-        for (index, host) in self.labelHosts.enumerated() {
+        for (index, host) in self.labelHosts.enumerated() where frames.allSatisfy({ index < $0.labels.count }) {
             let labels = frames.map { $0.labels[index] }
             add(host.sourceHost.layer, "position", labels.map { point($0.center) })
             add(host.sourceHost.layer, "transform", labels.map { NSValue(caTransform3D: CATransform3DMakeScale($0.sourceScale, $0.sourceScale, 1.0)) })

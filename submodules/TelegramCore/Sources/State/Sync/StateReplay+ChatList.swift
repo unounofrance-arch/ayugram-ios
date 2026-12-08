@@ -58,7 +58,7 @@ extension ReplayContext {
                             var currentItemIds = transaction.getPinnedItemIds(groupId: groupId)
                             if !currentItemIds.contains(.peer(peerId)) {
                                 currentItemIds.insert(.peer(peerId), at: 0)
-                                transaction.setPinnedItemIds(groupId: groupId, itemIds: currentItemIds)
+                                transaction.setPinnedItemIds(groupId: groupId, itemIds: currentItemIds, fromServer: true)
                             }
                         }
                 }
@@ -68,7 +68,7 @@ extension ReplayContext {
                         var currentItemIds = transaction.getPinnedItemIds(groupId: groupId)
                         if let index = currentItemIds.firstIndex(of: .peer(peerId)) {
                             currentItemIds.remove(at: index)
-                            transaction.setPinnedItemIds(groupId: groupId, itemIds: currentItemIds)
+                            transaction.setPinnedItemIds(groupId: groupId, itemIds: currentItemIds, fromServer: true)
                         } else {
                             addSynchronizePinnedChatsOperation(transaction: transaction, groupId: groupId)
                         }

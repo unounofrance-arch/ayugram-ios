@@ -1,4 +1,3 @@
-import SGSimpleSettings // MARK: Swiftgram
 import Foundation
 import UIKit
 import Display
@@ -88,6 +87,11 @@ public class ContactsController: ViewController {
     
     private let sortButton: ContactsSortButton
     let mode: ContactsControllerMode
+
+    /// Whether this controller is the Contacts tab (rather than one pushed over Settings).
+    public var isTab: Bool {
+        return self.mode == .tab
+    }
     
     public init(context: AccountContext, mode: ContactsControllerMode = .tab) {
         self.context = context
@@ -137,11 +141,10 @@ public class ContactsController: ViewController {
             if let strongSelf = self {
                 let previousTheme = strongSelf.presentationData.theme
                 let previousStrings = strongSelf.presentationData.strings
-                let sgPreviousReduceMotion = strongSelf.presentationData.reduceMotion // MARK: Swiftgram
                 
                 strongSelf.presentationData = presentationData
                 
-                if previousTheme !== presentationData.theme || previousStrings !== presentationData.strings || sgPreviousReduceMotion != presentationData.reduceMotion { // MARK: Swiftgram
+                if previousTheme !== presentationData.theme || previousStrings !== presentationData.strings {
                     strongSelf.updateThemeAndStrings()
                 }
             }
@@ -511,7 +514,7 @@ public class ContactsController: ViewController {
         // bar is laid out without the active search first (beside iPhone Duo's status island the active search's
         // placeholder is narrower), as the chat list does.
         let completion = self.contactsNode.deactivateSearch(placeholderNode: self.searchContentNode()?.placeholderNode, animated: animated)
-        (self.parent as? TabBarController)?.updateIsTabBarHidden(SGSimpleSettings.shared.hideTabBar, transition: .animated(duration: 0.5, curve: .spring)) // MARK: Swiftgram
+        (self.parent as? TabBarController)?.updateIsTabBarHidden(false, transition: .animated(duration: 0.5, curve: .spring))
         self.requestLayout(transition: .animated(duration: 0.5, curve: .spring))
         completion?()
     }

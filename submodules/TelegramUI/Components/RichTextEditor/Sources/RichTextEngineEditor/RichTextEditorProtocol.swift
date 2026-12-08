@@ -153,9 +153,7 @@ public protocol RichTextEditor: UIView {
     var composerContentOffset: CGPoint { get }
     var initialInputPrimaryLanguage: String? { get set }
     func resetInputPrimaryLanguage()
-
     // MARK: Swiftgram
-    /// The return-key appearance on the editor's actual text-input responder.
     var composerReturnKeyType: UIReturnKeyType { get set }
     //
 

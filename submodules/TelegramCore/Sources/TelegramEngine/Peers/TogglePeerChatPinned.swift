@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import Postbox
 import SwiftSignalKit
@@ -49,16 +50,20 @@ func _internal_toggleItemPinned(postbox: Postbox, accountPeerId: PeerId, locatio
                 additionalCount = 1
             }
             
+            if case .root = groupId, !transaction.ayuHasLocalRootPins, additionalCount > 0, sameKind.count + additionalCount > Int(userLimitsConfiguration.maxPinnedChatCount) {
+                transaction.ayuEnableLocalRootPins()
+            }
+            
             let limitCount: Int
             if case .root = groupId {
-                limitCount = Int(userLimitsConfiguration.maxPinnedChatCount)
+                limitCount = transaction.ayuHasLocalRootPins ? Int(AyuGramSettings.shared.client.pinnedChatLimit) : Int(userLimitsConfiguration.maxPinnedChatCount)
             } else {
                 limitCount = Int(userLimitsConfiguration.maxArchivedPinnedChatCount)
             }
             
-            let count = sameKind.count + additionalCount
+            let count = (groupId == .root && transaction.ayuHasLocalRootPins ? itemIds.count : sameKind.count) + additionalCount
             if count > limitCount, itemIds.firstIndex(of: itemId) == nil {
-                return .limitExceeded(count: sameKind.count, limit: limitCount)
+                return .limitExceeded(count: itemIds.count, limit: limitCount)
             } else {
                 if let index = itemIds.firstIndex(of: itemId) {
                     itemIds.remove(at: index)

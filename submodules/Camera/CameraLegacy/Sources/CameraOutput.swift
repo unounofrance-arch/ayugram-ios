@@ -1,4 +1,5 @@
-import SGSimpleSettings // MARK: Swiftgram
+import SGSimpleSettings
+
 import Foundation
 import AVFoundation
 import UIKit
@@ -368,7 +369,6 @@ final class CameraOutput: NSObject {
             if SGSimpleSettings.shared.startTelescopeWithRearCam {
                 self.currentPosition = .back
             }
-            //
         } else {
             let codecType: AVVideoCodecType = hasHEVCHardwareEncoder ? .hevc : .h264
             guard let settings = self.videoOutput.recommendedVideoSettings(forVideoCodecType: codecType, assetWriterOutputFileType: .mp4) else {

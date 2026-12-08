@@ -1,8 +1,11 @@
-import SGSimpleSettings // MARK: Swiftgram
+import SGSettingsUI
+import SGStrings
+import SGSimpleSettings
 import PeerInfoUI
 import Foundation
 import UIKit
 import TelegramCore
+import Postbox
 import AsyncDisplayKit
 import Display
 import UIKit
@@ -468,7 +471,7 @@ private func ephemeralReplacementContextMenuItems(chatPresentationInterfaceState
                 actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuForward, icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Forward"), color: theme.actionSheet.primaryTextColor)
                 }, action: { _, f in
-                    interfaceInteraction.forwardMessages([replacementMessage], nil) // MARK: Swiftgram
+                    interfaceInteraction.forwardMessages([replacementMessage], nil)
                     f(.dismissWithoutContent)
                 })))
             }
@@ -513,7 +516,16 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
     if case .standard(.embedded) = chatPresentationInterfaceState.mode {
         isEmbeddedMode = true
     }
-    let canReveal = sgCanRevealContent(messages: messages, context: context, copyProtectionEnabled: chatPresentationInterfaceState.copyProtectionEnabled) // MARK: Swiftgram
+    // MARK: Swiftgram
+    var canReveal = false
+    if !chatPresentationInterfaceState.copyProtectionEnabled {
+        outer: for message in messages {
+            if message.canRevealContent(contentSettings: context.currentContentSettings.with { $0 }) {
+                canReveal = true
+                break outer
+            }
+        }
+    }
 
     if case let .customChatContents(customChatContents) = chatPresentationInterfaceState.subject, case .hashTagSearch = customChatContents.kind {
         isEmbeddedMode = true
@@ -965,7 +977,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
     
     return dataSignal
     |> deliverOnMainQueue
-    |> map { [context] data, updatingMessageMedia, infoSummaryData, appConfig, isMessageRead, messageViewsPrivacyTips, availableReactions, translationSettings, loggingSettings, notificationSoundList, accountPeer -> ContextController.Items in
+    |> map { [context] (data, updatingMessageMedia, infoSummaryData, appConfig, isMessageRead, messageViewsPrivacyTips, availableReactions, translationSettings, loggingSettings, notificationSoundList, accountPeer: EnginePeer?) -> ContextController.Items in
         let isPremium = accountPeer?.isPremium ?? false
 
         var actions: [ContextMenuItem] = []
@@ -994,6 +1006,105 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                         context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: context, chatLocation: targetLocation, subject: .message(id: .id(message.id), highlight: ChatControllerSubject.MessageHighlight(quote: nil), timecode: nil, setupReply: false), keepStack: .always, useExisting: true))
                     }
                 })
+            })))
+        }
+        if messages.count == 1, message.flags.contains(.Incoming), message.id.namespace == Namespaces.Message.Cloud {
+            actions.append(.action(ContextMenuActionItem(text: i18n("Ayu.SendReadReceipt", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
+                generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Read"), color: theme.actionSheet.primaryTextColor)
+            }, action: { _, f in
+                f(.default)
+                let data = context.sharedContext.currentPresentationData.with { $0 }
+                if !AyuGramSettings.shared.extra.confirmReadReceipt {
+                    let receiptThreadId: Int64?
+                    if case let .replyThread(thread) = chatPresentationInterfaceState.chatLocation {
+                        receiptThreadId = thread.threadId
+                    } else {
+                        receiptThreadId = nil
+                    }
+                    let _ = (context.engine.messages.ayuReportRead(messageId: message.id, threadId: receiptThreadId)
+                    |> deliverOnMainQueue).startStandalone(next: { success in
+                        if !success {
+                            controllerInteraction.presentControllerInCurrent(textAlertController(context: context, title: nil, text: i18n("Ayu.ReceiptError", data.strings.baseLanguageCode), actions: [TextAlertAction(type: .defaultAction, title: data.strings.Common_OK, action: {})]), nil)
+                        }
+                    })
+                    return
+                }
+                controllerInteraction.presentControllerInCurrent(textAlertController(context: context, title: i18n("Ayu.SendReadReceipt", data.strings.baseLanguageCode), text: i18n("Ayu.ReadWarning", data.strings.baseLanguageCode), actions: [
+                    TextAlertAction(type: .genericAction, title: data.strings.Common_Cancel, action: {}),
+                    TextAlertAction(type: .defaultAction, title: i18n("Ayu.SendReceipt", data.strings.baseLanguageCode), action: {
+                        let receiptThreadId: Int64?
+                        if case let .replyThread(thread) = chatPresentationInterfaceState.chatLocation {
+                            receiptThreadId = thread.threadId
+                        } else {
+                            receiptThreadId = nil
+                        }
+                        let _ = (context.engine.messages.ayuReportRead(messageId: message.id, threadId: receiptThreadId)
+                        |> deliverOnMainQueue).startStandalone(next: { success in
+                            controllerInteraction.presentControllerInCurrent(textAlertController(context: context, title: i18n(success ? "Ayu.ReceiptSent" : "Ayu.ReceiptError", data.strings.baseLanguageCode), text: "", actions: [TextAlertAction(type: .defaultAction, title: data.strings.Common_OK, action: {})]), nil)
+                        })
+                    })
+                ]), nil)
+            })))
+            if ayuPrivateMediaDisplayMessage(message) != nil {
+                actions.append(.action(ContextMenuActionItem(text: i18n("Ayu.ViewWithoutReceipt", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
+                    generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Message"), color: theme.actionSheet.primaryTextColor)
+                }, action: { _, f in
+                    f(.default)
+                    Queue.mainQueue().after(0.2) {
+                        let _ = controllerInteraction.openMessage(message, OpenMessageParams(mode: .default))
+                    }
+                })))
+                actions.append(.action(ContextMenuActionItem(text: i18n("Ayu.ReportPhotoView", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
+                    generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Read"), color: theme.actionSheet.primaryTextColor)
+                }, action: { _, f in
+                    f(.default)
+                    let data = context.sharedContext.currentPresentationData.with { $0 }
+                    controllerInteraction.presentControllerInCurrent(textAlertController(context: context, title: i18n("Ayu.ReportPhotoView", data.strings.baseLanguageCode), text: i18n("Ayu.ViewWarning", data.strings.baseLanguageCode), actions: [
+                        TextAlertAction(type: .genericAction, title: data.strings.Common_Cancel, action: {}),
+                        TextAlertAction(type: .defaultAction, title: i18n("Ayu.View", data.strings.baseLanguageCode), action: {
+                            let _ = (context.engine.messages.ayuReportContentViewed(messageId: message.id)
+                            |> deliverOnMainQueue).startStandalone(next: { success in
+                                controllerInteraction.presentControllerInCurrent(textAlertController(context: context, title: i18n(success ? "Ayu.ReceiptSent" : "Ayu.ReceiptError", data.strings.baseLanguageCode), text: "", actions: [TextAlertAction(type: .defaultAction, title: data.strings.Common_OK, action: {})]), nil)
+                            })
+                        })
+                    ]), nil)
+                })))
+            } else if AyuGramSettings.shared.snapshot.suppressRead, message.flags.contains(.Incoming), message.id.peerId.namespace == Namespaces.Peer.CloudUser, message.containsSecretMedia {
+                    actions.append(.action(ContextMenuActionItem(text: i18n("Ayu.ReportMediaView", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
+                        generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Read"), color: theme.actionSheet.primaryTextColor)
+                    }, action: { _, f in
+                        f(.default)
+                        let data = context.sharedContext.currentPresentationData.with { $0 }
+                        controllerInteraction.presentControllerInCurrent(textAlertController(context: context, title: i18n("Ayu.ReportMediaView", data.strings.baseLanguageCode), text: i18n("Ayu.ViewWarning", data.strings.baseLanguageCode), actions: [
+                            TextAlertAction(type: .genericAction, title: data.strings.Common_Cancel, action: {}),
+                            TextAlertAction(type: .defaultAction, title: i18n("Ayu.View", data.strings.baseLanguageCode), action: {
+                                let _ = (context.engine.messages.ayuReportContentViewed(messageId: message.id)
+                                |> deliverOnMainQueue).startStandalone(next: { success in
+                                    controllerInteraction.presentControllerInCurrent(textAlertController(context: context, title: i18n(success ? "Ayu.ReceiptSent" : "Ayu.ReceiptError", data.strings.baseLanguageCode), text: "", actions: [TextAlertAction(type: .defaultAction, title: data.strings.Common_OK, action: {})]), nil)
+                                })
+                            })
+                        ]), nil)
+                    })))
+            }
+        }
+        if messages.count == 1, message.ayuHistory != nil {
+            actions.append(.action(ContextMenuActionItem(text: i18n("Ayu.History", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
+                generateTintedImage(image: UIImage(systemName: "clock.arrow.circlepath"), color: theme.actionSheet.primaryTextColor)
+            }, action: { _, complete in
+                complete(.default)
+                Queue.mainQueue().after(0.2) {
+                    let history = ayuGramHistoryController(context: context, messageId: message.id)
+                    controllerInteraction.navigationController()?.pushViewController(history)
+                }
+            })))
+        }
+        if messages.count == 1, AyuGramSettings.shared.extra.repeatMessage, canSendMessagesToChat(chatPresentationInterfaceState), message.id.namespace == Namespaces.Message.Cloud, message.id.peerId.namespace != Namespaces.Peer.SecretChat, !message.media.contains(where: { $0 is TelegramMediaAction || $0 is TelegramMediaExpiredContent }) {
+            actions.append(.action(ContextMenuActionItem(text: i18n("Ayu.Repeat", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
+                generateTintedImage(image: UIImage(systemName: "arrow.2.squarepath"), color: theme.actionSheet.primaryTextColor)
+            }, action: { _, complete in
+                complete(.default)
+                let attributes: [MessageAttribute] = [ForwardOptionsMessageAttribute(hideNames: true, hideCaptions: false)]
+                let _ = enqueueMessages(account: context.account, peerId: message.id.peerId, messages: [.forward(source: message.id, threadId: chatPresentationInterfaceState.chatLocation.threadId, grouping: .auto, attributes: attributes, correlationId: nil)]).startStandalone()
             })))
         }
         var sgActions: [ContextMenuItem] = []
@@ -1206,7 +1317,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     })
                 })
             })))
-            if !SGSimpleSettings.shared.contextShowReply { sgActions.append(actions.removeLast()) } // MARK: Swiftgram
+            if !SGSimpleSettings.shared.contextShowReply { sgActions.append(actions.removeLast()) }
         }
 
         if messages.count == 1, canStopOwnLiveLocation(message: message, timestamp: Int32(CFAbsoluteTimeGetCurrent() + kCFAbsoluteTimeIntervalSince1970)) {
@@ -1543,12 +1654,12 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }
         }
         
-        if resourceAvailable, !message.containsSecretMedia && !isCopyProtected {
+        if (resourceAvailable && !message.containsSecretMedia || ayuPrivateMediaDisplayMessage(message) != nil) && !isCopyProtected && message.id.peerId.namespace != Namespaces.Peer.SecretChat {
             var mediaReference: AnyMediaReference?
             var isVideo = false
             for media in message.effectiveMedia {
                 if let image = media as? TelegramMediaImage, let _ = largestImageRepresentation(image.representations) {
-                    mediaReference = ImageMediaReference.standalone(media: image).abstract
+                    mediaReference = ayuPrivateMediaDisplayMessage(message) != nil ? ImageMediaReference.message(message: MessageReference(message), media: image).abstract : ImageMediaReference.standalone(media: image).abstract
                     break
                 } else if let file = media as? TelegramMediaFile, file.isVideo {
                     mediaReference = FileMediaReference.standalone(media: file).abstract
@@ -1569,7 +1680,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     })
                     f(.default)
                 })))
-                if !SGSimpleSettings.shared.contextShowSaveMedia { sgActions.append(actions.removeLast()) } // MARK: Swiftgram
+                if !SGSimpleSettings.shared.contextShowSaveMedia { sgActions.append(actions.removeLast()) }
             }
         }
         
@@ -1615,14 +1726,17 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             })))
         }
         
-        // MARK: Swiftgram
-        let showJsonAction = sgMakeContextMenuAction(.json(controllerInteraction: controllerInteraction, context: context), chatPresentationInterfaceState: chatPresentationInterfaceState, message: message)
+        let showJsonAction: ContextMenuItem = .action(ContextMenuActionItem(text: "JSON", icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Settings"), color: theme.actionSheet.primaryTextColor)
+        }, action: { _, f in
+            showMessageJson(controllerInteraction: controllerInteraction, chatPresentationInterfaceState: chatPresentationInterfaceState, message: message, context: context)
+            f(.default)
+        }))
         if SGSimpleSettings.shared.contextShowJson {
             actions.append(showJsonAction)
         } else {
             sgActions.append(showJsonAction)
         }
-        //
         
         var threadId: Int64?
         var threadMessageCount: Int = 0
@@ -1663,7 +1777,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     controllerInteraction.openMessageReplies(messages[0].id, true, true)
                 })
             })))
-            if !SGSimpleSettings.shared.contextShowMessageReplies { sgActions.append(actions.removeLast()) } // MARK: Swiftgram
+            if !SGSimpleSettings.shared.contextShowMessageReplies { sgActions.append(actions.removeLast()) }
         }
         
         let isMigrated: Bool
@@ -1814,7 +1928,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     interfaceInteraction.pinMessage(messages[0].id, c)
                 })))
             }
-            if !SGSimpleSettings.shared.contextShowPin { sgActions.append(actions.removeLast()) } // MARK: Swiftgram
+            if !SGSimpleSettings.shared.contextShowPin { sgActions.append(actions.removeLast()) }
         }
         
         if let activePoll, messages[0].forwardInfo == nil {
@@ -1936,9 +2050,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                             break
                         }
                     }
-                    if message.id.peerId.namespace == Namespaces.Peer.SecretChat {
-                        
-                    } else if let file = media as? TelegramMediaFile, !isCopyProtected {
+                    if let file = media as? TelegramMediaFile, !isCopyProtected {
                         if file.isVideo {
                             if file.isAnimated && !file.isVideoSticker {
                                 actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_SaveGif, icon: { theme in
@@ -2015,23 +2127,29 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     f(.dismissWithoutContent)
                 })))
                 if message.id.peerId != context.account.peerId {
-                    // MARK: Swiftgram
-                    let action = sgMakeContextMenuAction(.saveToCloud(interfaceInteraction: interfaceInteraction, selectAll: selectAll, isImage: isImage, messages: messages), chatPresentationInterfaceState: chatPresentationInterfaceState, message: message)
+                    let action: ContextMenuItem = .action(ContextMenuActionItem(text: i18n("ContextMenu.SaveToCloud", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
+                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Fave"), color: theme.actionSheet.primaryTextColor)
+                    }, action: { _, f in
+                        interfaceInteraction.forwardMessages(selectAll || isImage ? messages : [message], "forwardMessagesToCloud")
+                        f(.dismissWithoutContent)
+                    }))
                     if SGSimpleSettings.shared.contextShowSaveToCloud {
                         actions.append(action)
                     } else {
                         sgActions.append(action)
                     }
-                    //
                 }
-                // MARK: Swiftgram
-                let action = sgMakeContextMenuAction(.hideForwardName(interfaceInteraction: interfaceInteraction, selectAll: selectAll, isImage: isImage, messages: messages), chatPresentationInterfaceState: chatPresentationInterfaceState, message: message)
+                let action: ContextMenuItem = .action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.NotificationSettings_Stories_CompactHideName, icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Forward"), color: theme.actionSheet.primaryTextColor)
+                }, action: { _, f in
+                    interfaceInteraction.forwardMessages(selectAll || isImage ? messages : [message], "forwardMessagesWithNoNames")
+                    f(.dismissWithoutContent)
+                }))
                 if SGSimpleSettings.shared.contextShowHideForwardName {
                     actions.append(action)
                 } else {
                     sgActions.append(action)
                 }
-                //
             }
         }
         
@@ -2050,7 +2168,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }, action: { controller, f in
                 interfaceInteraction.reportMessages(messages, controller)
             })))
-            if !SGSimpleSettings.shared.contextShowReport { sgActions.append(actions.removeLast()) } // MARK: Swiftgram
+            if !SGSimpleSettings.shared.contextShowReport { sgActions.append(actions.removeLast()) }
         } else if message.id.peerId.isReplies {
             actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuBlock, textColor: .destructive, icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Restrict"), color: theme.actionSheet.destructiveActionTextColor)
@@ -2078,7 +2196,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             
             if let user = message.author as? TelegramUser {
                 if (user.id != context.account.peerId) && hasRestrictPermission {
-                    let banDisposables = DisposableDict<EnginePeer.Id>() // MARK: Swiftgram
+                    let banDisposables = DisposableDict<PeerId>()
                     // TODO(swiftgram): Check is user an admin?
                     let action: ContextMenuItem = .action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuBan, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Restrict"), color: theme.actionSheet.primaryTextColor)
@@ -2097,13 +2215,11 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                             }), forKey: user.id)
                         f(.dismissWithoutContent)
                     }))
-                    // MARK: Swiftgram
                     if SGSimpleSettings.shared.contextShowRestrict {
                         actions.append(action)
                     } else {
                         sgActions.append(action)
                     }
-                    //
                 }
             }
         }
@@ -2265,7 +2381,70 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             sgActionsIndex = actions.count
             var didAddSeparator = false
             // MARK: Swiftgram
-            if let action = sgMakeSelectFromUserContextMenuAction(context: context, chatPresentationInterfaceState: chatPresentationInterfaceState, controllerInteraction: controllerInteraction, interfaceInteraction: interfaceInteraction, message: message) {
+            if let authorId = message.author?.id {
+                let action: ContextMenuItem = .action(ContextMenuActionItem(text: i18n("ContextMenu.SelectFromUser", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/SelectAll"), color: theme.actionSheet.primaryTextColor)
+                }, action: { _, f in
+                    let progressSignal = Signal<Never, NoError> { subscriber in
+                        let overlayController = OverlayStatusController(theme: chatPresentationInterfaceState.theme, type: .loading(cancelled: nil))
+                        controllerInteraction.presentGlobalOverlayController(overlayController, nil)
+                        return ActionDisposable { [weak overlayController] in
+                            Queue.mainQueue().async() {
+                                overlayController?.dismiss()
+                            }
+                        }
+                    }
+                    |> runOn(Queue.mainQueue())
+                    |> delay(0.2, queue: Queue.mainQueue())
+                    let progressDisposable = progressSignal.start()
+                    let _ = (context.account.postbox.transaction { transaction -> [MessageId] in
+                        let limit = 500
+                        var result: [MessageId] = []
+                        
+                        let needThreadIdFilter: Bool
+                        let searchThreadId: Int64?
+                        switch chatPresentationInterfaceState.chatLocation {
+                            case let .replyThread(replyThreadMessage):
+                                needThreadIdFilter = true
+                                searchThreadId = replyThreadMessage.threadId
+                            default:
+                                needThreadIdFilter = false
+                                searchThreadId = nil
+                        }
+                        transaction.withAllMessages(peerId: message.id.peerId, reversed: true, { searchMessage in
+                            if result.count >= limit {
+                                return false
+                            }
+                            if searchMessage.author?.id == authorId {
+                                // Only messages from current opened thread
+                                // print("searchMessage.threadId:\(String(describing: searchMessage.threadId)) threadId:\(String(describing: threadId)) message.threadId:\(String(describing:message.threadId)) needThreadIdFilter:\(needThreadIdFilter) searchThreadId:\(String(describing:searchThreadId))")
+                                if needThreadIdFilter && searchMessage.threadId != searchThreadId {
+                                    return true
+                                }
+                                // No service messages
+                                if searchMessage.media.contains(where: { $0 is TelegramMediaAction }) {
+                                    return true
+                                }
+                                result.append(searchMessage.id)
+                            }
+                            return true
+                        })
+                        return result
+                    }
+                    |> deliverOnMainQueue)
+                    .start(next: { ids in
+                        interfaceInteraction.beginMessageSelection(ids, { transition in
+                            f(.custom(transition))
+                        })
+                        Queue.mainQueue().async {
+                            progressDisposable.dispose()
+                        }
+                    }, completed: {
+                        Queue.mainQueue().async {
+                            progressDisposable.dispose()
+                        }
+                    })
+                }))
                 if SGSimpleSettings.shared.contextShowSelectFromUser {
                     if !actions.isEmpty && !didAddSeparator {
                         didAddSeparator = true
@@ -2276,7 +2455,6 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     sgActions.append(action)
                 }
             }
-            //
             
             if !selectAll || messages.count == 1 {
                 if !actions.isEmpty && !didAddSeparator {
@@ -2324,7 +2502,39 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             canViewStats = canViewReadStats(message: message, participantCount: infoSummaryData.participantCount, isMessageRead: isMessageRead, isPremium: isPremium, appConfig: appConfig)
         }
 
-        sgInsertContextMenu(actions: &actions, sgActions: &sgActions, index: sgActionsIndex, chatPresentationInterfaceState: chatPresentationInterfaceState) // MARK: Swiftgram
+        // MARK: Swiftgram
+        if !sgActions.isEmpty {
+            if !actions.isEmpty {
+                if let sgActionsIndex = sgActionsIndex {
+                    actions.insert(.separator, at: sgActionsIndex)
+                } else {
+                    actions.append(.separator)
+                }
+            }
+            
+            var popSGItems: (() -> Void)? = nil
+            sgActions.insert(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Common_Back, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Back"), color: theme.actionSheet.primaryTextColor)
+            }, iconPosition: .left, action: { _, _ in
+                popSGItems?()
+            })), at: 0)
+            sgActions.insert(.separator, at: 1)
+            
+            let swiftgramSubMenu: ContextMenuItem = .action(ContextMenuActionItem(text: "Swiftgram", icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "SwiftgramContextMenu"), color: theme.actionSheet.primaryTextColor)
+            }, action: { c, f in
+                popSGItems = { [weak c] in
+                    c?.popItems()
+                }
+                c?.pushItems(items: .single(ContextController.Items(content: .list(sgActions))))
+            }))
+            
+            if let sgActionsIndex = sgActionsIndex {
+                actions.insert(swiftgramSubMenu, at: sgActionsIndex + 1)
+            } else {
+                actions.append(swiftgramSubMenu)
+            }
+        }
         
         var reactionCount = 0
         for reaction in mergedMessageReactionsAndPeers(accountPeerId: context.account.peerId, accountPeer: nil, message: message).reactions {
@@ -2766,7 +2976,9 @@ func chatAvailableMessageActionsImpl(engine: TelegramEngine, accountPeerId: Engi
         func isPeerCopyProtected(_ peerId: EnginePeer.Id) -> Bool? {
             let copyProtection = copyProtectionMap[peerId]
             let myCopyProtection = myCopyProtectionMap[peerId]
-            if copyProtection == true || myCopyProtection == true {
+            if ayuGramIgnoresCopyProtection() {
+                return nil
+            } else if copyProtection == true || myCopyProtection == true {
                 return true
             } else {
                 return nil
@@ -2994,22 +3206,10 @@ func chatAvailableMessageActionsImpl(engine: TelegramEngine, accountPeerId: Engi
                             optionsMap[id]!.insert(.report)
                         }
                     } else if let _ = peer as? TelegramSecretChat {
-                        var isNonRemovableServiceAction = false
-                        for media in message.media {
-                            if let action = media as? TelegramMediaAction {
-                                switch action.action {
-                                    case .historyScreenshot:
-                                        isNonRemovableServiceAction = true
-                                        disableDelete = true
-                                    default:
-                                        break
-                                }
-                            }
+                        if !isAction && !(message.flags.isSending || message.flags.contains(.Failed)) {
+                            optionsMap[id]!.insert(.forward)
                         }
-                       
-                        if !isNonRemovableServiceAction {
-                            optionsMap[id]!.insert(.deleteGlobally)
-                        }
+                        optionsMap[id]!.insert(.deleteGlobally)
                     } else {
                         assertionFailure()
                     }
