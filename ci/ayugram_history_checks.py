@@ -137,10 +137,12 @@ def check_deleted_chats(source: Path):
 
 def check_deferred_reads(source: Path):
     core = source / 'submodules/TelegramCore/Sources'
-    earliest = (core / 'TelegramEngine/Messages/EarliestUnseenPersonalMentionMessage.swift').read_text()
+    # 13.5 merged the earliest-unseen jump into NextUnseenMessage.swift; its own hole fill replaces the
+    # AyuGram refetch helper.
+    earliest = (core / 'TelegramEngine/Messages/NextUnseenMessage.swift').read_text()
     # Clearing a stale counter must never mark every mention in the chat read on the server.
     assert 'addSynchronizeMarkAllUnseenPersonalMessagesOperation' not in earliest
-    assert earliest.count('ayuEarliestUnseenWithRefetch(account: account') == 2 and 'case .refetch' in earliest
+    assert 'func _internal_earliestUnseenMessage(account: Account, key: MessageCounterKey)' in earliest
     actions = (core / 'State/ManagedConsumePersonalMessagesActions.swift').read_text()
     assert 'ayuDeferReactionRead(transaction: transaction, id: id)' in actions and 'ayuDeferMentionRead(transaction: transaction, id: id)' in actions
     receipts = (core / 'TelegramEngine/Messages/AyuGramManualReceipts.swift').read_text()

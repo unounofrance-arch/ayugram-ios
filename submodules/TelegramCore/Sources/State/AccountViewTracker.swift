@@ -2608,7 +2608,7 @@ public final class AccountViewTracker {
                 return
             }
             self.ayuMentionRepairTimes[peerId] = now
-            let _ = _internal_earliestUnseenPersonalMentionMessage(account: account, peerId: peerId, threadId: nil).start()
+            let _ = _internal_earliestUnseenMessage(account: account, key: MessageCounterKey(peerId: peerId, threadId: nil, kind: .mention)).start()
         }
     }
     
