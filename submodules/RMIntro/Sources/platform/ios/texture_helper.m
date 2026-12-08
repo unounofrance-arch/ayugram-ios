@@ -16,7 +16,6 @@ GLuint setup_texture(NSString *fileName, UIColor *color)
     // Catalyst: OpenGL ES is unavailable on Mac Catalyst; the intro renderer is compiled out, so there is no texture to create.
     return 0;
 #else
-    CGImageRef spriteImage = [[UIImage imageNamed:fileName] CGImage];
     (void)color;
     // The opening page shares the generated main-bundle AyuGram icon.
     // Its logo is complete, so the old animated lightning layer is transparent.

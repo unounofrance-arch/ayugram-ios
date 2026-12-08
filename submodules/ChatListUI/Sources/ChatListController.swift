@@ -6885,8 +6885,8 @@ public func presentChatListTabBarMenu(
                 f(.dismissWithoutContent)
                 AyuGramSettings.shared.setGhostMode(!ghostEnabled)
                 let text = i18n(ghostEnabled ? "Ayu.GhostDisabledToast" : "Ayu.GhostEnabledToast", locale)
-                if let rootController = context.sharedContext.mainWindow?.viewController {
-                    rootController.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: text, timeout: nil, customUndoText: nil), elevatedLayout: true, animateInAsReplacement: false, action: { _ in return false }), in: .window(.root))
+                if let mainWindow = context.sharedContext.mainWindow {
+                    mainWindow.presentInGlobalOverlay(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: text, timeout: nil, customUndoText: nil), elevatedLayout: true, animateInAsReplacement: false, action: { _ in return false }))
                 }
             })))
             items.append(.separator)
