@@ -10,7 +10,7 @@ def slider_test_code(source: Path):
     objc = (source / 'submodules/LegacyComponents/Sources/TGPhotoEditorSliderView.m').read_text()
     formula = re.search(r'CGFloat position = (totalLength / .*);', objc).group(1)
     formula = formula.replace('_minimumValue', 'minimum').replace('_maximumValue', 'maximum').replace('ABS(', 'abs(')
-    callback = re.search(r'item.updated\((Int32\(.*)\)\n', text).group(1)
+    callback = re.search(r'item\??\.updated\((Int32\(.*)\)\n', text).group(1)
     if text.count('sliderView.minimumValue = 0.0') != 3 or text.count('sliderView.maximumValue = 1.0') != 3:
         raise ValueError('Both initial and reused sliders must keep the editor range at 0–1')
     if text.count('rescalePercentageValueToSlider(CGFloat(item.value) / 100.0, minimum:') != 2:

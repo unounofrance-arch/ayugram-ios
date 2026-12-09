@@ -72,7 +72,8 @@ def check_sources(source: Path, variant: str):
     validate = validation.split('private func validatePeerReadState(', 1)[1].split('private func pushPeerReadState(', 1)[0]
     assert 'return .retry' not in validate, 'Local reads ahead of the server never restart validation forever'
     manager = (source / 'submodules/TelegramCore/Sources/State/ManagedSynchronizePeerReadStates.swift').read_text()
-    assert 'strongSelf.queue.after(1.0' in manager, 'Read state retries back off'
+    # 13.5's own retry backs off on an exponential delay; the AyuGram fixed 1 s pause went with it.
+    assert 'readStateRetryDelay(failures: failures)' in manager and '|> delay(retryDelay, queue: queue)' in manager, 'Read state retries back off'
     history = (source / 'Swiftgram/SGSettingsUI/Sources/AyuGramHistoryController.swift').read_text()
     cards = (source / 'Swiftgram/SGSettingsUI/Sources/AyuGramHistoryCardItem.swift').read_text()
     assert 'public func ayuGramHistoryController(context: AccountContext, messageId: MessageId? = nil, deletedIn: EnginePeer.Id? = nil)' in history, 'Message context menu keeps its entry point'
