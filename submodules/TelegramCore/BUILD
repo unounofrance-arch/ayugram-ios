@@ -31,7 +31,6 @@ swift_library(
         "-DTELEGRAM_BOT_PROFILE_WIDGET_API",
     ],
     deps = sgdeps + [
-    deps = [
         "//submodules/TelegramCore/SyncCore:LeanSyncCoreC",
         "//submodules/TelegramApi:TelegramApi",
         "//submodules/MtProtoKit:MtProtoKit",

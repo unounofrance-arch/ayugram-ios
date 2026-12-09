@@ -15,7 +15,6 @@ swift_library(
         "-warnings-as-errors",
     ],
     deps = sgdeps + [
-    deps = [
         "//submodules/TelegramUI/Components/CoreList:CoreList",
         "//submodules/TelegramAudio:TelegramAudio",
         "//submodules/AudioFeatureExtraction",
