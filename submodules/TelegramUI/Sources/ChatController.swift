@@ -7862,6 +7862,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         
         if self.companionEventsDisposable == nil {
             self.startCompanionEvents()
+        }
+        // MARK: Swiftgram
         if let peerId = self.chatLocation.peerId {
             NotificationCenter.default.post(name: Notification.Name("AyuGramChatOpened"), object: nil, userInfo: ["peerId": peerId])
         }
