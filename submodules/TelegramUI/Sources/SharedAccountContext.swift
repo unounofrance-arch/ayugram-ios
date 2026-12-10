@@ -5862,3 +5862,20 @@ extension SharedAccountContextImpl {
         return controller
     }
 }
+
+private func emojiClearGroupContextController(presentationData: PresentationData, title: String, sourceView: UIView, sourceRect: CGRect, action: @escaping () -> Void) -> ViewController {
+    return makeEmojiClearGroupContextController(presentationData: presentationData, title: title, sourceView: sourceView, sourceRect: sourceRect, action: action)
+}
+
+/// The feed item's theme: the app's, with a post's buttons titled in the colour of the text around them, as without
+/// bubbles (`bubblelessPresentationTheme`). The feed draws no bubble backgrounds, and the bubble lays its buttons out as
+/// glass capsules there (`hidesBubbleBackground`); the white made for a wallpaper's plates would vanish on a light
+/// capsule. The type icons (↗ on a link) are tinted from the same colour.
+private func makeChatMessageFeedItemTheme(_ theme: PresentationTheme) -> PresentationTheme {
+    let buttonText = PresentationThemeVariableColor(color: theme.list.itemPrimaryTextColor)
+    let message = theme.chat.message.withUpdated(
+        incoming: theme.chat.message.incoming.withUpdated(actionButtonsTextColor: buttonText),
+        outgoing: theme.chat.message.outgoing.withUpdated(actionButtonsTextColor: buttonText)
+    )
+    return theme.withUpdated(chat: theme.chat.withUpdated(message: message))
+}
