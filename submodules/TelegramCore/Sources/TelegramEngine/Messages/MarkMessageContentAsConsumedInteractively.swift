@@ -11,7 +11,7 @@ func _internal_markMessageContentAsConsumedInteractively(postbox: Postbox, messa
             if privateRead && message.containsSecretMedia && !allowPrivateConsumption { return }
             let synchronize = reportToServer && (!privateRead || allowPrivateConsumption)
             var updateMessage = false
-            var updatedTags = message.tags
+            let updatedTags = message.tags
             var updatedAttributes = message.attributes
             
             for i in 0 ..< updatedAttributes.count {
@@ -54,7 +54,6 @@ func _internal_markMessageContentAsConsumedInteractively(postbox: Postbox, messa
                         updatedAttributes[i] = ConsumablePersonalMentionMessageAttribute(consumed: attribute.consumed, pending: true)
                     } else {
                         updatedAttributes[i] = ConsumablePersonalMentionMessageAttribute(consumed: true, pending: false)
-                        updatedTags.remove(.unseenPersonalMessage)
                         updateMessage = true
                     }
                 }
