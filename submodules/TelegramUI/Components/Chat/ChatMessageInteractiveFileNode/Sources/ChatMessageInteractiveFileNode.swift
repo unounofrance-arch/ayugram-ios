@@ -466,6 +466,9 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
         }
         
         let transcriptionText = self.forcedAudioTranscriptionText ?? transcribedText(message: EngineMessage(message))
+        guard let arguments = self.arguments, let presentationData = self.presentationData else {
+            return
+        }
         // On the device (the speech settings, on by default without Premium) no trial is needed; the server's
         // transcription passes the trial check first (here, or before the device hands a message to the server).
         if transcriptionText == nil && !LocalMessageTranscription.isEnabled(context: context, peerId: message.id.peerId) && !self.serverTranscriptionAllowed() {

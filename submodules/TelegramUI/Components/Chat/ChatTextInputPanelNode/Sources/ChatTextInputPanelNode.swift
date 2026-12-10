@@ -7693,6 +7693,8 @@ extension ChatTextInputPanelNode: UIGestureRecognizerDelegate {
             return false
         }
         return textInputPanelTapDismissesInput(location: touch.location(in: self.view), controlFrames: self.emptyAreaTapControlFrames(), isRecordingMedia: self.presentationInterfaceState?.inputTextPanelState.mediaRecordingState != nil)
+    }
+}
 
 /// Anchors an agent composer chip's menu: the menu grows upward out of the chip and keeps the chip's left edge.
 private final class AgentChipMenuReferenceSource: ContextReferenceContentSource {
