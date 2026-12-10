@@ -1,6 +1,5 @@
 // MARK: Swiftgram
 import SGRegDateScheme
-import SGRegDate
 //
 import Foundation
 import UIKit

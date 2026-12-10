@@ -139,6 +139,10 @@ extension ChatListV2Screen {
                             return
                         }
                         switch notice {
+                        // MARK: Swiftgram
+                        case let .sgUrl(id, _, _, url, needAuth, permanent):
+                            self.shared.currentPageData.interactionHost.interaction?.openSGAnnouncement(id, url, needAuth, permanent)
+                        //
                         case .clearStorage:
                             self.shared.currentPageData.interactionHost.interaction?.openStorageManagement()
                         case .setupPassword:

@@ -27,6 +27,7 @@ swift_library(
         "//submodules/WebUI",
         "//submodules/WalletContext",
         "//submodules/TemporaryCachedPeerDataManager",
+        "//Swiftgram/SGRegDateScheme:SGRegDateScheme",
     ],
     visibility = [
         "//visibility:public",

@@ -329,7 +329,17 @@ public func ayuGramHistoryController(context: AccountContext, messageId: Message
             controller.present(sheet, in: .window(.root))
         case let .author(id):
             let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: PeerId(id))) |> deliverOnMainQueue).startStandalone(next: { peer in
-                if let peer, let profile = context.sharedContext.makePeerInfoController(context: context, updatedPresentationData: nil, peer: peer, mode: .generic, avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil) {
+                guard let peer else {
+                    return
+                }
+                // 13.5 builds the profile asynchronously, so the push has to wait for it.
+                Task { @MainActor [weak controller] in
+                    guard let profile = await context.sharedContext.makePeerInfoController(context: context, updatedPresentationData: nil, peer: peer, mode: .generic, avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil) else {
+                        return
+                    }
+                    guard let controller else {
+                        return
+                    }
                     (controller.navigationController as? NavigationController)?.pushViewController(profile)
                 }
             })
