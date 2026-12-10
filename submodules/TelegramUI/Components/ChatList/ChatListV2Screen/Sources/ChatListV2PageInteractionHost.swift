@@ -66,7 +66,6 @@ final class ChatListV2PageInteractionHost {
     var ungroupCommunity: ((EnginePeer.Id) -> Void)?
     var openBirthdaySetup: (() -> Void)?
     var openPremiumManagement: (() -> Void)?
-    var openSGAnnouncement: ((String, String, Bool, Bool) -> Void)? // MARK: Swiftgram
     var openStarsTopup: ((Int64?) -> Void)?
     var openWebApp: ((TelegramUser) -> Void)?
     var openPhotoSetup: (() -> Void)?
@@ -656,8 +655,6 @@ final class ChatListV2PageInteractionHost {
                 return
             }
             self.openPremiumManagement?()
-        }, openSGAnnouncement: { [weak self] id, url, needAuth, permanent in // MARK: Swiftgram
-            self?.openSGAnnouncement?(id, url, needAuth, permanent)
         }, openActiveSessions: { [weak self] in
             guard let self else {
                 return

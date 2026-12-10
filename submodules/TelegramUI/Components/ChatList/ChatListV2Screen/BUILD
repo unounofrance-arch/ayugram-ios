@@ -78,6 +78,8 @@ swift_library(
         "//submodules/TelegramUI/Components/ChatFolderLinkPreviewScreen",
         "//submodules/TelegramUI/Components/Settings/NewSessionInfoScreen",
         "//submodules/TelegramUI/Components/Settings/ArchiveInfoScreen",
+        "//Swiftgram/SGAPIWebSettings:SGAPIWebSettings",
+        "//Swiftgram/SGAPIToken:SGAPIToken",
     ],
     visibility = [
         "//visibility:public",

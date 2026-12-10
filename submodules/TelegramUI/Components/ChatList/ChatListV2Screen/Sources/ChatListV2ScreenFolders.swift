@@ -17,6 +17,7 @@ import ChatListHeaderNoticeComponent
 import MediaPlaybackHeaderPanelComponent
 import LiveLocationHeaderPanelComponent
 import GlobalControlPanelsContext
+import SGAPIWebSettings // MARK: Swiftgram
 
 // The root's folders (reference 6.3 and 8): the tabs in the header, their data (`ChatListControllerImpl.reloadFilters`,
 // CLC:3913-4037) and switching (`selectTab`, CLC:4052-4100; `navigateToFolder`, CLC:4166-4200).
@@ -141,7 +142,31 @@ extension ChatListV2Screen {
                         switch notice {
                         // MARK: Swiftgram
                         case let .sgUrl(id, _, _, url, needAuth, permanent):
-                            self.shared.currentPageData.interactionHost.interaction?.openSGAnnouncement(id, url, needAuth, permanent)
+                            guard let self else {
+                                return
+                            }
+                            if needAuth {
+                                let _ = (getSGSettingsURL(context: self.context, url: url)
+                                |> deliverOnMainQueue).startStandalone(next: { [weak self] url in
+                                    guard let self else {
+                                        return
+                                    }
+                                    self.context.sharedContext.openExternalUrl(context: self.context, urlContext: .generic, url: url, forceExternal: false, presentationData: self.context.sharedContext.currentPresentationData.with { $0 }, navigationController: self.navigationController as? NavigationController, dismissInput: {})
+                                })
+                            } else {
+                                Queue.mainQueue().async {
+                                    self.context.sharedContext.openExternalUrl(context: self.context, urlContext: .generic, url: url, forceExternal: false, presentationData: self.context.sharedContext.currentPresentationData.with { $0 }, navigationController: self.navigationController as? NavigationController, dismissInput: {})
+                                }
+                            }
+                            if !permanent {
+                                Queue.mainQueue().after(0.6) { [weak self] in
+                                    guard let self else {
+                                        return
+                                    }
+                                    dismissSGProvidedSuggestion(suggestionId: id)
+                                    postSGWebSettingsInteractivelly(context: self.context, data: ["skip_announcement_id": id])
+                                }
+                            }
                         //
                         case .clearStorage:
                             self.shared.currentPageData.interactionHost.interaction?.openStorageManagement()
