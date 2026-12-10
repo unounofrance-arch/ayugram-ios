@@ -1728,7 +1728,7 @@ public final class AccountViewTracker {
                                 guard allowRepeat, let message = transaction.getMessage(id) else {
                                     continue
                                 }
-                                if message.tags.contains(.unseenPersonalMessage) || message.attributes.contains(where: { ($0 as? ConsumablePersonalMentionMessageAttribute)?.consumed == false }) {
+                                if message.attributes.contains(where: { ($0 as? ConsumablePersonalMentionMessageAttribute).map { !$0.pending || AyuGramSettings.shared.snapshot.suppressRead } ?? false }) {
                                     ayuConsumeMentionLocally(transaction: transaction, id: id)
                                     ayuDeferMentionRead(transaction: transaction, id: id)
                                 }

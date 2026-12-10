@@ -953,7 +953,8 @@ private func validateBatch(postbox: Postbox, network: Network, transaction: Tran
                                 validMessageIds.insert(id)
                             }
                         }
-                        for message in answerToStore {
+                        for storedMessage in answerToStore {
+                            var message = storedMessage
                             if case let .Id(id) = message.id {
                                 validMessageIds.insert(id)
                                 let previousMessage = previous[id] ?? transaction.getMessage(id)

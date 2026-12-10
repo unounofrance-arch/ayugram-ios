@@ -2518,3 +2518,49 @@ func outgoingMessageMediaResources(media: [Media], attributes: [MessageAttribute
     }
     return result
 }
+
+
+// MARK: Swiftgram
+private func sgWrappedTranslateSingle(
+    text: String,
+    toLang: String,
+    `default`: Signal<(String, [MessageTextEntity])?, TranslationError>
+) -> Signal<(String, [MessageTextEntity])?, TranslationError> {
+    if SGSimpleSettings.shared.translationBackend == SGSimpleSettings.TranslationBackend.gtranslate.rawValue {
+        return gtranslate(text, toLang)
+            |> map { ($0, []) }
+            |> mapError { _ in .generic }
+    }
+
+    return `default`
+        |> `catch` { originalError in
+            gtranslate(text, toLang)
+                |> map { ($0, []) }
+                |> mapError { _ in originalError }
+        }
+}
+
+private func sgWrappedTranslateMultiple(
+    texts: [(String, [MessageTextEntity])],
+    toLang: String,
+    `default`: Signal<[(String, [MessageTextEntity])], TranslationError>
+) -> Signal<[(String, [MessageTextEntity])], TranslationError> {
+    if SGSimpleSettings.shared.translationBackend == SGSimpleSettings.TranslationBackend.gtranslate.rawValue {
+        let translatedSignals: [Signal<(String, [MessageTextEntity]), TranslationError>] = texts.map { (text, _) in
+            gtranslate(text, toLang)
+                |> map { ($0, []) }
+                |> mapError { _ in .generic }
+        }
+        return combineLatest(translatedSignals)
+    }
+
+    return `default`
+        |> `catch` { originalError in
+            let translatedSignals: [Signal<(String, [MessageTextEntity]), TranslationError>] = texts.map { (text, _) in
+                gtranslate(text, toLang)
+                    |> map { ($0, []) }
+                    |> mapError { _ in originalError }
+            }
+            return combineLatest(translatedSignals)
+        }
+}

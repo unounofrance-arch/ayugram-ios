@@ -1470,7 +1470,6 @@ public final class Network: NSObject {
     
     func requestWithAdditionalInfo<T>(_ data: (FunctionDescription, Buffer, DeserializeFunctionResponse<T>), info: NetworkRequestAdditionalInfo, tag: NetworkRequestDependencyTag? = nil, automaticFloodWait: Bool = true, onFloodWaitError: ((String) -> Void)? = nil) -> Signal<NetworkRequestResult<T>, MTRpcError> {
         let requestService = self.requestService
-        let requestService = self.requestService
         let requestGate = self.requestGate
         let ayuOfflineGuard = self.ayuOfflineGuard
         let ayuMethodName = data.0.name
@@ -1522,7 +1521,6 @@ public final class Network: NSObject {
     /// `started` is called once with the request's id, when the request is handed to the gate. `asLaunchLead`: the
     /// request is the launch lead if it is the first to ask (it takes `launchLeadAvailable` at its start).
     func request<T>(_ data: (FunctionDescription, Buffer, DeserializeFunctionResponse<T>), tag: NetworkRequestDependencyTag? = nil, automaticFloodWait: Bool = true, failOnServerErrors: Bool = false, onFloodWaitError: ((String) -> Void)? = nil, asLaunchLead: Bool = false, started: ((NetworkRequestId) -> Void)? = nil) -> Signal<T, MTRpcError> {
-        let requestService = self.requestService
         let requestService = self.requestService
         let requestGate = self.requestGate
         let launchLeadAvailable = self.launchLeadAvailable

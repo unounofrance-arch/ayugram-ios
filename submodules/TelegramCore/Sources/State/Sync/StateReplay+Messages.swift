@@ -330,9 +330,7 @@ extension ReplayContext {
         ayuGramLogDeletion(transaction: transaction, source: "private/group", ids: resolvedIds, unresolved: max(0, ids.count - resolvedIds.count))
         ayuGramDeleteRemoteMessages(transaction: transaction, mediaBox: mediaBox, ids: resolvedIds)
         deletedMessageIds.append(contentsOf: ids.map { .global($0) })
-        if attributed < Set(ids).count {
-            forgetMessageCountersOfUnattributedIds(transaction: transaction)
-        }
+        forgetMessageCountersOfUnattributedIds(transaction: transaction)
     }
     
     func applyDeleteMessages(_ ids: [MessageId]) {

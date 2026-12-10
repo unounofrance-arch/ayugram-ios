@@ -187,6 +187,7 @@ public let telegramPostboxSeedConfiguration: SeedConfiguration = {
                 updated.append(previousEphemeralReplacement)
             }
         },
+        mergeLocalMessageAttributes: ayuMergeLocalEmojiAttributes, // MARK: Swiftgram
         decodeMessageThreadInfo: { entry in
             guard let data = entry.get(MessageHistoryThreadData.self) else {
                 return nil
@@ -302,7 +303,6 @@ public let telegramPostboxSeedConfiguration: SeedConfiguration = {
         storedMessageHistoryAnchor: { transaction, peerId, _, anchor in
             return storedMessageHistoryAnchor(transaction: transaction, peerId: peerId, anchor: anchor)
         }
-            mergeLocalMessageAttributes: ayuMergeLocalEmojiAttributes
     )
 }()
 
