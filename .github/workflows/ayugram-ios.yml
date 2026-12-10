@@ -100,11 +100,12 @@ jobs:
           xcrun simctl runtime delete all 2>/dev/null
           # Paths that the image may not have: a non-zero rm must not fail the job,
           # and a failing cleanup (a busy simulator cache) must not stop the build either.
-          { sudo rm -rf ~/Library/Android /usr/local/share/dotnet ~/.dotnet ~/Library/Developer/CoreSimulator/Caches; } || true
+          # The image's bin/ is first on PATH, so `rm` is BSD rm: an empty 2>/dev/null moves the
+          # command's stderr into the pipeline and makes it exit 1 even after a successful rm.
+          sudo /bin/rm -rf "$HOME/Library/Android" /usr/local/share/dotnet "$HOME/.dotnet" "$HOME/Library/Developer/CoreSimulator/Caches" || true
           wait || true
           df -h /
           sysctl -n hw.memsize hw.ncpu || true
-          exit 0
 
       # Xcode 26 and later ship the Metal compiler as a separate download; the shaders need it.
       - name: Install the Metal toolchain
