@@ -1483,3 +1483,4 @@ extension ProfileScreen: ProfilePageCoreController {
         self.actionRouter.perform(action, source: source)
     }
 }
+

@@ -1195,6 +1195,14 @@ public protocol PeerInfoScreen: ViewController {
     func updateProfileVideo(_ image: UIImage, video: Any?, values: Any?, markup: UploadPeerPhotoMarkup?)
 }
 
+// MARK: Swiftgram
+public extension PeerInfoScreen {
+    /// The Swiftgram tab's long-press menu. Only the screens that host the settings tab implement it; the
+    /// profiles 13.5 builds (`ProfileScreen`) have no tab of their own.
+    func tabBarItemContextActionRawUIView(sourceView: UIView, gesture: ContextGesture?) {
+    }
+}
+
 public extension EngineRawPeer {
     func canSetupAutoremoveTimeout(accountPeerId: EnginePeer.Id) -> Bool {
         if let _ = self as? TelegramSecretChat {

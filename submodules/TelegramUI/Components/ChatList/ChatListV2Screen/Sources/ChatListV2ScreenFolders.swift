@@ -18,6 +18,7 @@ import MediaPlaybackHeaderPanelComponent
 import LiveLocationHeaderPanelComponent
 import GlobalControlPanelsContext
 import SGAPIWebSettings // MARK: Swiftgram
+import SGAPIToken // MARK: Swiftgram
 
 // The root's folders (reference 6.3 and 8): the tabs in the header, their data (`ChatListControllerImpl.reloadFilters`,
 // CLC:3913-4037) and switching (`selectTab`, CLC:4052-4100; `navigateToFolder`, CLC:4166-4200).
