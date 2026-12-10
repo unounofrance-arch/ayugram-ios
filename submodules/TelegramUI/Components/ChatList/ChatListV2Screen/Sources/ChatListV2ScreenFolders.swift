@@ -143,9 +143,6 @@ extension ChatListV2Screen {
                         switch notice {
                         // MARK: Swiftgram
                         case let .sgUrl(id, _, _, url, needAuth, permanent):
-                            guard let self else {
-                                return
-                            }
                             if needAuth {
                                 let _ = (getSGSettingsURL(context: self.context, url: url)
                                 |> deliverOnMainQueue).startStandalone(next: { [weak self] url in
