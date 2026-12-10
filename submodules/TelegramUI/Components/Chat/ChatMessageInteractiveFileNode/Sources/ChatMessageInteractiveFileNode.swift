@@ -519,7 +519,7 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                             break
                         case .cancelled:
                             strongSelf.audioTranscriptionState = .collapsed
-                            strongSelf.requestUpdateLayout()
+                            strongSelf.requestUpdateLayout(true)
                         }
                     })
                 } else if context.sharedContext.immediateExperimentalUISettings.localTranscription || !arguments.associatedData.isPremium || SGSimpleSettings.shared.transcriptionBackend == SGSimpleSettings.TranscriptionBackend.apple.rawValue {

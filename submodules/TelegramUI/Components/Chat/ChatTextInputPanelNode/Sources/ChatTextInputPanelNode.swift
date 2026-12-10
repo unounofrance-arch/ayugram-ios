@@ -7548,11 +7548,6 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
 private final class AgentChipMenuReferenceSource: ContextReferenceContentSource {
     private let sourceView: UIView
 
-    /// The menu opens over the keyboard and leaves it up: picking a model or an effort is part of writing the message.
-    var forceDisplayBelowKeyboard: Bool {
-        return true
-    }
-
     init(sourceView: UIView) {
         self.sourceView = sourceView
     }
@@ -7696,20 +7691,3 @@ extension ChatTextInputPanelNode: UIGestureRecognizerDelegate {
     }
 }
 
-/// Anchors an agent composer chip's menu: the menu grows upward out of the chip and keeps the chip's left edge.
-private final class AgentChipMenuReferenceSource: ContextReferenceContentSource {
-    private let sourceView: UIView
-
-    init(sourceView: UIView) {
-        self.sourceView = sourceView
-    }
-
-    func transitionInfo() -> ContextControllerReferenceViewInfo? {
-        return ContextControllerReferenceViewInfo(
-            referenceView: self.sourceView,
-            contentAreaInScreenSpace: mainWindowScreenBounds,
-            actionsPosition: .top,
-            morphedActionsAlignment: .leading
-        )
-    }
-}
